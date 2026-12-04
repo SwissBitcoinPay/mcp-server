@@ -4,8 +4,8 @@
 
 - **Accounting export**: the PDF report gives each line its amount in BTC, its value and the bitcoin
   price, with totals in BTC and in the currency, as the sattle.me app 3.0.2 does; the CSV ticks the
-  bitcoin price and the fees by default and adds the price in the currency entered. `export_transactions` has no
-  `unit` any more (ignored when a client still sends it).
+  bitcoin price and the fees by default and adds the price in the currency entered.
+  `export_transactions` has no `unit` any more (ignored when a client still sends it).
 
 ## 1.0.0 (2026-11-26)
 
