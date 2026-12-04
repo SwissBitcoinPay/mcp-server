@@ -200,6 +200,32 @@ describe("the tools", () => {
     expect(file.resource.text).toContain("Café;Point de Vente");
   });
 
+  it("export one PDF with BTC and the currency, an older client's amounts' choice ignored", async () => {
+    grantExport(world);
+    paidTillSale(world);
+    // Listed once the merchant allows it: no choice of the PDF's amounts any more.
+    const { tools } = await client.listTools();
+    const tool = tools.find(({ name }) => name === "export_transactions")!;
+    expect(Object.keys(tool.inputSchema.properties!)).not.toContain("unit");
+    // A client that still names the PDF's amounts gets the PDF, with both, without an error.
+    const { isError, content, value } = await call("export_transactions", {
+      first: "2026-11-03",
+      last: "2026-11-03",
+      format: "pdf",
+      unit: "btc"
+    });
+    expect(isError).toBeFalsy();
+    const file = content[1] as unknown as { resource: { mimeType: string } };
+    expect(file.resource.mimeType).toBe("application/pdf");
+    // Each total in BTC and in the currency; a count, its number only.
+    expect(value.summary).toContainEqual({ label: "Nombre de transactions", value: "1" });
+    expect(value.summary).toContainEqual({
+      label: "Montant total encaissé",
+      btc: "+0,00015625 BTC",
+      value: "+12,50 CHF"
+    });
+  });
+
   it("give the business, today and the due dates allowed", async () => {
     const { value } = await call("business_profile", {});
     expect(value).toMatchObject({

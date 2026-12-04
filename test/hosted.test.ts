@@ -573,6 +573,32 @@ describe("the hosted server", () => {
     expect((await fetch(`${base}/export/AAAA/export.csv`)).status).toBe(410);
   });
 
+  it("still downloads an export sealed before the report had BTC and the currency both", async () => {
+    world.setPoints("CHF", pointHour(world.now) - 48 * 3600, pointHour(world.now) + 3600, 80_000);
+    grantExport(world);
+    paidTillSale(world);
+    const sealer = new Sealer(new Uint8Array(32).fill(42));
+    const expiresAt = Math.floor(Date.now() / 1000) + 600;
+    const sealed = (request: Record<string, unknown>) =>
+      `${base}/export/${sealer.seal("export", { key: world.keyText, request }, expiresAt)}/export.pdf`;
+    // Its `unit` (the PDF's amounts then): left out, the PDF made as now.
+    const older = await fetch(
+      sealed({ first: "2026-11-03", last: "2026-11-03", format: "pdf", unit: "btc" })
+    );
+    expect(older.status).toBe(200);
+    expect(older.headers.get("content-type")).toBe("application/pdf");
+    expect(
+      Buffer.from(await older.arrayBuffer())
+        .subarray(0, 5)
+        .toString()
+    ).toBe("%PDF-");
+    // Never one a server never sealed.
+    const forged = await fetch(
+      sealed({ first: "2026-11-03", last: "2026-11-03", format: "pdf", unit: "yen" })
+    );
+    expect(forged.status).not.toBe(200);
+  });
+
   it("serves its logo, and shows it on its pages", async () => {
     for (const [path, size] of [
       ["/icon.png", 512],

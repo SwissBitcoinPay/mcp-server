@@ -6,7 +6,8 @@ import { describe, expect, it } from "vitest";
 import { exportCsv, exportFileName, type ExportColumn } from "../src/export/csv.js";
 import { currencyDigits, formatDate } from "../src/export/format.js";
 import { exportRows, rowValues, type Line } from "../src/export/lines.js";
-import { exportReport, type Report, type ReportUnit } from "../src/export/report.js";
+import { exportPdf } from "../src/export/pdf.js";
+import { exportReport, type Report, type ReportRow } from "../src/export/report.js";
 import { EXPORT_TEXTS } from "../src/export/texts.js";
 import type { TextLanguage } from "../src/protocol/constants.js";
 
@@ -25,7 +26,6 @@ type VectorCase = {
     businessName: string;
     currency: string;
     columns: ExportColumn[];
-    unit: ReportUnit;
     days: { first: string; last: string };
     range: { start: number; end: number };
     madeAt: number;
@@ -54,6 +54,26 @@ const one = (text: string, pattern: RegExp) => {
   return found ? unescape(found[1]!) : null;
 };
 
+/** A line of the app's list: each text in its element and class (report-html.ts of the app). */
+function rowOf(html: string): ReportRow {
+  const cells = all(html, /<td(?: class="([a-z]+)")?>(.*?)<\/td>/g).map((m) => ({
+    kind: m[1] ?? "",
+    inner: m[2]!
+  }));
+  const [date, described, ...rest] = cells;
+  const [worth, btc] = [rest.pop()!, rest.pop()!];
+  const remark = rest.pop();
+  return {
+    date: unescape(date!.inner),
+    label: one(described!.inner, /<div class="label">(.*?)<\/div>/) ?? "",
+    source: one(described!.inner, /<div class="source">(.*?)<\/div>/)!,
+    remark: remark ? unescape(remark.inner) : "",
+    btc: unescape(btc.inner),
+    value: one(worth.inner, /<div class="fiat">(.*?)<\/div>/)!,
+    rates: all(worth.inner, /<div class="rate">(.*?)<\/div>/g).map((m) => unescape(m[1]!))
+  };
+}
+
 /** What the app's HTML says, in the shape of the server's report. */
 function reportOf(html: string): Omit<Report, "remarks"> {
   const list = /<table class="list">([\s\S]*?)<\/table>/.exec(html)?.[1] ?? null;
@@ -72,20 +92,19 @@ function reportOf(html: string): Omit<Report, "remarks"> {
     summary: all(html, /<tbody class="block">\n([\s\S]*?)\n<\/tbody>/g).map((block) =>
       all(
         block[1]!,
-        /<tr class="(lead|sub)"><td>(.*?)<\/td><td class="num">(.*?)<\/td><\/tr>/g
+        /<tr class="(lead|sub)"><td>(.*?)<\/td><td class="num">(.*?)<\/td><td class="num">(.*?)<\/td><\/tr>/g
       ).map((m) => ({
         kind: m[1] as "lead" | "sub",
         label: unescape(m[2]!),
-        value: unescape(m[3]!)
+        btc: unescape(m[3]!),
+        value: unescape(m[4]!)
       }))
     ),
     linesTitle: one(html, /<h2>(.*?)<\/h2>/)!,
     header,
-    rows: all(body, /<tr>\n([\s\S]*?)\n<\/tr>/g).map((row) =>
-      all(row[1]!, /<td(?: class="[a-z]+")?>(.*?)<\/td>/g).map((m) => unescape(m[1]!))
-    ),
+    rows: all(body, /<tr>\n([\s\S]*?)\n<\/tr>/g).map((row) => rowOf(row[1]!)),
     none: one(html, /<p class="empty">(.*?)<\/p>/),
-    notes: one(html, /<p class="notes">(.*?)<\/p>/)
+    notes: one(html, /<p class="notes">(.*?)<\/p>/)!
   };
 }
 
@@ -132,7 +151,6 @@ describe("the export's files, as the app's vectors (vectors/app/export.json)", (
         const { remarks, ...report } = exportReport(rows, values, {
           businessName: options.businessName,
           days: options.days,
-          unit: options.unit,
           currency: options.currency,
           digits,
           language: options.language,
@@ -155,6 +173,40 @@ describe("the export's files, as the app's vectors (vectors/app/export.json)", (
       });
     });
   }
+});
+
+describe("the export's PDF", () => {
+  it("draws lines of two texts, prices with more decimals and remarks, page after page", async () => {
+    const vector = vectors.cases.find(({ name }) => name === "fr-CH, CHF, every column")!;
+    const { options } = vector;
+    // Every line of the vectors six times: several pages, the header again on each.
+    const lines = Array.from({ length: 6 }, (_, copy) =>
+      vectors.lines.map((line) => ({ ...line, id: `${line.id}#${copy}` }))
+    ).flat();
+    const rows = exportRows(lines, options.range);
+    const report = exportReport(rows, rowValues(rows), {
+      businessName: options.businessName,
+      days: options.days,
+      currency: options.currency,
+      digits: currencyDigits(options.currency),
+      language: options.language,
+      locale: options.locale,
+      timeZone: options.timeZone,
+      texts: EXPORT_TEXTS[options.language],
+      madeAt: new Date(options.madeAt * 1000)
+    });
+    // A remark column; a sale in euros with its price in francs too; a price above 1 BTC with a
+    // decimal more; a line without a value.
+    expect(report.remarks).toBe(true);
+    expect(report.rows.some(({ rates }) => rates.length === 2)).toBe(true);
+    expect(report.rows.some(({ rates }) => rates.some((rate) => /,\d{3} CHF$/.test(rate)))).toBe(
+      true
+    );
+    expect(report.rows.some(({ value, rates }) => value === "—" && rates.length === 0)).toBe(true);
+    const pdf = await exportPdf(report, new Date(options.madeAt * 1000));
+    expect(pdf.subarray(0, 5).toString()).toBe("%PDF-");
+    expect(pdf.toString("latin1").match(/\/Type \/Page\b/g)!.length).toBeGreaterThan(2);
+  });
 });
 
 describe("dates in the merchant's time zone", () => {

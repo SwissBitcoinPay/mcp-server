@@ -13,7 +13,7 @@ import { readExportGrant } from "./grant.js";
 import { exportRows, rowValues, type Line } from "./lines.js";
 import { EXPORT_NOTES } from "./notes.js";
 import { exportPdf } from "./pdf.js";
-import { exportReport, type ReportUnit, type SummaryLine } from "./report.js";
+import { exportReport, type SummaryLine } from "./report.js";
 import { readHistoryLines } from "./sources/history.js";
 import { integrationSeatsOf, readIntegrationLines } from "./sources/integrations.js";
 import { invoiceSourcesOf, linkSeatsOf, readLinkLines } from "./sources/links.js";
@@ -40,8 +40,6 @@ export type ExportRequest = {
   format: "csv" | "pdf";
   /** The CSV's columns (default: the app's); the PDF has its own. */
   columns?: readonly ExportColumn[];
-  /** The PDF's amounts: in the merchant's currency (default) or in bitcoin. */
-  unit?: ReportUnit;
   /** The merchant's device's, from the grant, unless the call names others. */
   language?: string;
   locale?: string;
@@ -60,7 +58,7 @@ export type ExportResult = {
   locale: string;
   timeZone: string;
   period: { first: string; last: string };
-  /** The report's summary (its lines' count by source, the totals). */
+  /** The report's summary (its lines' count by source, the totals in BTC and in the currency). */
   summary: SummaryLine[][];
   lines: number;
   /** Sales whose payment could not be proven: in no line, told here. */
@@ -179,7 +177,6 @@ export async function exportTransactions(
   const report = exportReport(rows, values, {
     businessName: channel.businessName,
     days,
-    unit: request.unit ?? "fiat",
     currency: channel.currency,
     digits,
     language: written,

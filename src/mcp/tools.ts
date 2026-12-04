@@ -869,10 +869,6 @@ export function createMcpServer(options: ToolOptions, version: string): McpServe
             .min(1)
             .optional()
             .describe("CSV only: its columns (default: the app's)"),
-          unit: z
-            .enum(["fiat", "btc"])
-            .optional()
-            .describe("PDF only: amounts in the merchant's currency (default) or in bitcoin"),
           language: z.enum(LANGUAGES).optional(),
           locale: z.string().optional().describe("Numbers and dates: fr-CH, de-DE, en-US…"),
           timeZone: z.string().optional().describe("IANA time zone of the days: Europe/Zurich…")
@@ -886,7 +882,6 @@ export function createMcpServer(options: ToolOptions, version: string): McpServe
             last: args.last.trim(),
             format: args.format,
             ...(args.columns ? { columns: args.columns } : {}),
-            ...(args.unit ? { unit: args.unit } : {}),
             ...(args.language ? { language: args.language } : {}),
             ...(args.locale ? { locale: args.locale.trim() } : {}),
             ...(args.timeZone ? { timeZone: args.timeZone.trim() } : {})
@@ -977,7 +972,10 @@ function exportSummary(result: ExportResult) {
     locale: result.locale,
     timeZone: result.timeZone,
     lines: result.lines,
-    summary: result.summary.flat().map(({ label, value }) => ({ label, value })),
+    // Each total in BTC and in the currency; a count, its number only.
+    summary: result.summary
+      .flat()
+      .map(({ label, btc, value }) => (btc === "" ? { label, value } : { label, btc, value })),
     notes: [notes.excluded, ...(result.historyIncomplete ? [notes.historyIncomplete] : [])],
     setAside: result.setAside.map((sale) => ({
       seenPaidAt: new Date(sale.at * 1000).toISOString(),

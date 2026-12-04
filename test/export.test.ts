@@ -50,9 +50,11 @@ describe("the export of the transactions", () => {
     });
     const csv = result.bytes.toString("utf8");
     const [header, line] = csv.replace("\ufeff", "").split("\r\n");
-    // The app's default columns; 09:00 in Zurich; the sale's own amount.
+    // The app's default columns; 09:00 in Zurich; the sale's own amount, at its own price.
     expect(header!.split(";")[0]).toBe("Date et heure");
-    expect(line).toMatch(/^03\.11\.2026 09:00;Café;Point de Vente;[0-9a-f]{64};0,00015625;12,50;$/);
+    expect(line).toMatch(
+      /^03\.11\.2026 09:00;Café;Point de Vente;[0-9a-f]{64};0,00015625;12,50;80000,00;$/
+    );
     // Other columns, as asked: « Par », and the price of its hour.
     const chosen = await assistant().exportTransactions({
       first: "2026-11-03",
@@ -79,7 +81,15 @@ describe("the export of the transactions", () => {
     expect(result.summary[0]![0]).toEqual({
       kind: "lead",
       label: "Number of transactions",
+      btc: "",
       value: "1"
+    });
+    // Each total in BTC and in the currency (in English, with the phone's numbers: fr-CH).
+    expect(result.summary[1]![0]).toEqual({
+      kind: "lead",
+      label: "Total received",
+      btc: "+0,00015625 BTC",
+      value: "+12,50 CHF"
     });
   });
 

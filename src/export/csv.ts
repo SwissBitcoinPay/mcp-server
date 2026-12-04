@@ -1,12 +1,22 @@
-import { btcText, decimalSeparator, fiatText, formatDate, plainBtc, plainMinor } from "./format.js";
-import type { Row, RowValue } from "./lines.js";
+import {
+  btcText,
+  decimalSeparator,
+  fiatText,
+  formatDate,
+  plainBtc,
+  plainMinor,
+  plainRate
+} from "./format.js";
+import { merchantRate, ownRate, type Row, type RowValue } from "./lines.js";
 import { fill, type ExportTexts } from "./texts.js";
 
 /*
  * The CSV of the export (SPEC.md §20), byte for byte the merchant's app's « Détaillé (CSV) »
  * (src/features/wallet/export/csv.ts and describe.ts of the app): its columns in their fixed order,
  * its texts, its numbers (plain, never rounded), a byte order mark, CRLF, and a separator that is
- * not the locale's decimal one.
+ * not the locale's decimal one. A price of bitcoin is written with the decimals that make the value
+ * at it again (ShownRate): a sale's own in « Cours dans la devise saisie », the price of a line's
+ * value in the merchant's currency, else the rate recorded at its payment in it.
  */
 
 /** Every column, in the order the CSV always writes them. */
@@ -23,6 +33,7 @@ export const EXPORT_COLUMNS = [
   "fiatFees",
   "originalAmount",
   "originalCurrency",
+  "originalPrice",
   "bitcoinPrice",
   "remark"
 ] as const;
@@ -37,6 +48,7 @@ export const DEFAULT_COLUMNS: readonly ExportColumn[] = [
   "reference",
   "bitcoinAmount",
   "fiatAmount",
+  "bitcoinPrice",
   "remark"
 ];
 
@@ -183,7 +195,8 @@ export function exportCsv(
     // In the merchant's currency only: another's has no place in its columns.
     const found = values?.[index] ?? null;
     const value = found?.currency === currency && found.digits === digits ? found : null;
-    const rate = found?.rate?.currency === currency ? found.rate.rate : null;
+    const price =
+      found?.shown?.currency === currency ? found.shown : merchantRate(row, found, currency);
     const { fiat } = row.line;
     const cells: Record<ExportColumn, () => string> = {
       dateAndTime: () => lineDate(row.line.at, locale, timeZone),
@@ -201,7 +214,11 @@ export function exportCsv(
           : plainMinor(value.feeMinor, value.digits, decimal),
       originalAmount: () => (fiat ? plainMinor(BigInt(fiat.minor), fiat.digits, decimal) : ""),
       originalCurrency: () => fiat?.currency ?? "",
-      bitcoinPrice: () => (rate === null ? "" : rate.toFixed(digits).replace(".", decimal)),
+      originalPrice: () => {
+        const own = ownRate(row);
+        return own === null ? "" : plainRate(own, decimal);
+      },
+      bitcoinPrice: () => (price === null ? "" : plainRate(price, decimal)),
       remark: () => rowRemark(row, texts, locale, timeZone)
     };
     return shown

@@ -1029,9 +1029,12 @@ says it all.
 
 The lines within the range, the oldest first, written as the merchant's app writes them: the CSV
 (its columns, the call's or the app's default ones) and the report, which this server draws as a
-PDF with the app's measures. Vectors: `vectors/app/export.json`, made by the merchant's app: lines
-and options with the CSV and the report's HTML it writes of them, a grant, and the records of each
-source with the lines they make.
+PDF with the app's measures. Each line tells the price of bitcoin its value was made with: a sale's
+own (its amount typed over its sats), else the rate recorded at its payment, with its currency's
+decimals and more only when its BTC times the price would not make the value again; a value in
+another currency than the merchant's also tells the rate recorded in the merchant's. Vectors:
+`vectors/app/export.json`, made by the merchant's app: lines and options with the CSV and the
+report's HTML it writes of them, a grant, and the records of each source with the lines they make.
 
 Hosted, the tool gives a link valid 15 minutes, which seals the key and the call's request; each
 download reads and checks everything again, and nothing is kept.

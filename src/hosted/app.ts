@@ -513,13 +513,17 @@ function downloadLimits(
   ];
 }
 
-/** The export request a link sealed, checked as the tool checks its arguments; null otherwise. */
+/**
+ * The export request a link sealed, checked as the tool checks its arguments; null otherwise. A
+ * link sealed by an older server may still name the PDF's `unit` (« fiat », « btc »): the report
+ * has both now, and it is left out.
+ */
 function exportRequestOf(value: unknown): ExportRequest | null {
   if (value === null || typeof value !== "object" || Array.isArray(value)) return null;
-  const v = value as Record<string, unknown>;
+  const { unit, ...v } = value as Record<string, unknown>;
   const text = (field: unknown) => typeof field === "string";
   if (!text(v.first) || !text(v.last) || (v.format !== "csv" && v.format !== "pdf")) return null;
-  if (v.unit !== undefined && v.unit !== "fiat" && v.unit !== "btc") return null;
+  if (unit !== undefined && unit !== "fiat" && unit !== "btc") return null;
   for (const field of [v.language, v.locale, v.timeZone]) {
     if (field !== undefined && !text(field)) return null;
   }
