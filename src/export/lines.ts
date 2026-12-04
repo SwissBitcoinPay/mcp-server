@@ -5,8 +5,11 @@ import { currencyDigits } from "./format.js";
  * them from its rows (src/features/wallet/export/rows.ts of the app): what a line is (a sale paid,
  * a transfer received or sent), its sats signed, its fees, and its value: the sale's own amount,
  * else its sats at the price of bitcoin recorded at its payment, rounded to the nearest minor
- * unit. Amounts are integers to the end; a rate is a price, never an amount.
+ * unit, and the price it was valued at as the files write it (ShownRate). Amounts are integers to the
+ * end; a rate is a price, never an amount.
  */
+
+const SATS_PER_BTC = 100_000_000n;
 
 /** A payment of a line, as the merchant's wallet lists it (what the export reads of it). */
 export type LinePayment = {
@@ -98,6 +101,15 @@ export function exportRows(lines: readonly Line[], range: { start: number; end: 
   );
 }
 
+/**
+ * A price of bitcoin as the files write it: `scaled / 10^decimals` units of `currency` for 1 BTC
+ * (the app's ShownRate). An integer and its decimals, never a float.
+ */
+export type ShownRate = { scaled: bigint; decimals: number; currency: string };
+
+/** A price of bitcoin exactly: `numerator / denominator` units of its currency for 1 BTC. */
+export type RateFraction = { numerator: bigint; denominator: bigint };
+
 /** A row's value in a currency: its sale's own amount, or its sats at its rate. */
 export type RowValue = {
   minor: bigint;
@@ -109,10 +121,12 @@ export type RowValue = {
   own: boolean;
   /** The rate recorded at its payment; null when none. */
   rate: { currency: string; rate: number } | null;
+  /** The price it is valued at (a sale's own, ownRate; else `rate`'s); null without one to tell. */
+  shown: ShownRate | null;
 };
 
 /** A positive price as an exact fraction of its shortest decimal (JavaScript's Number::toString). */
-export function rateToFraction(rate: number): { numerator: bigint; denominator: bigint } {
+export function rateToFraction(rate: number): RateFraction {
   if (!Number.isFinite(rate) || rate <= 0) throw new Error("Invalid rate");
   const text = rate.toString().includes("e") ? rate.toFixed(20) : rate.toString();
   const [whole, fraction = ""] = text.split(".");
@@ -125,8 +139,76 @@ export function rateToFraction(rate: number): { numerator: bigint; denominator: 
 export function satsToMinor(sats: bigint, digits: number, rate: number): bigint {
   if (sats < 0n) throw new Error("Invalid sats");
   const { numerator, denominator } = rateToFraction(rate);
-  const divisor = 100_000_000n * denominator;
+  const divisor = SATS_PER_BTC * denominator;
   return (sats * numerator * 10n ** BigInt(digits) + divisor / 2n) / divisor;
+}
+
+/** Decimals a price may take beyond its currency's: always enough (shownRate). */
+const MAX_EXTRA_DECIMALS = 20;
+
+/** `dividend / divisor` rounded half up, for a dividend at least 0 and a divisor above 0. */
+function roundHalfUp(dividend: bigint, divisor: bigint): bigint {
+  return (2n * dividend + divisor) / (2n * divisor);
+}
+
+const abs = (value: bigint): bigint => (value < 0n ? -value : value);
+
+/**
+ * The price `exact` written so that BTC times it, rounded half up to the minor unit, makes `minor`
+ * again (the app's shownRate): with its currency's decimals (`digits`), more only when those do not,
+ * the fewest that do. `sats` and `minor` unsigned; null for no sats or an amount of nothing.
+ */
+export function shownRate(
+  sats: bigint,
+  minor: bigint,
+  digits: number,
+  exact: RateFraction,
+  currency: string
+): ShownRate | null {
+  if (sats <= 0n || minor <= 0n) return null;
+  const minorScale = 10n ** BigInt(digits);
+  for (let decimals = digits; decimals <= digits + MAX_EXTRA_DECIMALS; decimals++) {
+    const scale = 10n ** BigInt(decimals);
+    const scaled = roundHalfUp(exact.numerator * scale, exact.denominator);
+    if (scaled > 0n && roundHalfUp(sats * scaled * minorScale, SATS_PER_BTC * scale) === minor) {
+      return { scaled, decimals, currency };
+    }
+  }
+  return null;
+}
+
+/**
+ * A sale's own price of bitcoin: its amount typed over the sats received, in the currency typed
+ * (the app's ownRate); null for a line without an amount typed.
+ */
+export function ownRate(row: Row): ShownRate | null {
+  const { fiat } = row.line;
+  if (fiat === null) return null;
+  const sats = abs(row.sats);
+  const minor = abs(BigInt(fiat.minor));
+  if (sats === 0n) return null;
+  const exact = { numerator: minor * SATS_PER_BTC, denominator: sats * 10n ** BigInt(fiat.digits) };
+  return shownRate(sats, minor, fiat.digits, exact, fiat.currency);
+}
+
+/** A price recorded, written for `sats` (unsigned) as the app's recordedRate; null for nothing. */
+export function recordedRate(
+  sats: bigint,
+  rate: { currency: string; rate: number }
+): ShownRate | null {
+  const digits = currencyDigits(rate.currency);
+  const minor = satsToMinor(sats, digits, rate.rate);
+  return shownRate(sats, minor, digits, rateToFraction(rate.rate), rate.currency);
+}
+
+/**
+ * The price in the merchant's `currency` of a line whose value is in another (a sale typed in
+ * euros in a shop in francs): the rate recorded at its payment (the app's merchantRate); null for a
+ * value in `currency` and without a rate recorded in it.
+ */
+export function merchantRate(row: Row, value: RowValue | null, currency: string): ShownRate | null {
+  if (!value || value.currency === currency || value.rate?.currency !== currency) return null;
+  return recordedRate(abs(row.sats), value.rate);
 }
 
 /** A row's value (the app's rowValue): its own amount, else its sats at its rate; null without. */
@@ -140,30 +222,29 @@ export function rowValue(row: Row): RowValue | null {
       digits: line.fiat.digits,
       feeMinor: null,
       own: true,
-      rate
+      rate,
+      shown: ownRate(row)
     };
   }
   if (rate === null) return null;
   const digits = currencyDigits(rate.currency);
-  const abs = row.sats < 0n ? -row.sats : row.sats;
-  const minor = satsToMinor(abs, digits, rate.rate);
+  const sats = abs(row.sats);
+  const minor = satsToMinor(sats, digits, rate.rate);
   return {
     minor: row.sats < 0n ? -minor : minor,
     currency: rate.currency,
     digits,
     feeMinor: row.feeSats === null ? null : satsToMinor(row.feeSats, digits, rate.rate),
     own: false,
-    rate
+    rate,
+    shown: recordedRate(sats, rate)
   };
 }
 
 /**
- * The values of `rows`, as the app reads them: none at all when no row has a completed payment of
- * the wallet (the app then reads no rate).
+ * The values of `rows`, as the app reads them: a line of the v2 history at the v2 server's rate,
+ * whether or not a row has a completed payment of the wallet.
  */
 export function rowValues(rows: readonly Row[]): (RowValue | null)[] {
-  const completed = rows.some((row) =>
-    row.line.payments.some(({ status }) => status === "completed")
-  );
-  return rows.map((row) => (completed ? rowValue(row) : null));
+  return rows.map(rowValue);
 }

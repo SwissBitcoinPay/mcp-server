@@ -82,6 +82,23 @@ export function btcText(sats: bigint, locale: string, signed: boolean): string {
   return `${signOf(negative, signed, abs)}${whole}${decimalSeparator(locale)}${fraction} BTC`;
 }
 
+/** A price of bitcoin, plain (plainMinor): « 46511,63 », « 95058,892 ». */
+export function plainRate(rate: { scaled: bigint; decimals: number }, separator: string): string {
+  return plainMinor(rate.scaled, rate.decimals, separator);
+}
+
+/**
+ * A price of bitcoin to read (« 49 871,09 », « 95 058,892 »), its whole part grouped by the locale,
+ * every decimal kept, from the integer (the app's rateText).
+ */
+export function rateText(rate: { scaled: bigint; decimals: number }, locale: string): string {
+  const scale = 10n ** BigInt(rate.decimals);
+  const whole = formatInteger(rate.scaled / scale, locale);
+  if (rate.decimals === 0) return whole;
+  const fraction = (rate.scaled % scale).toString().padStart(rate.decimals, "0");
+  return `${whole}${decimalSeparator(locale)}${fraction}`;
+}
+
 /** Minor units to read (« +1 234,50 CHF », « −12,00 CHF »), grouped. */
 export function fiatText(
   minor: bigint,
