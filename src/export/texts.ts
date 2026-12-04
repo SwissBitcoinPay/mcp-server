@@ -25,6 +25,7 @@ export const EXPORT_TEXTS = {
       fiatFees: "Frais en {{currency}}",
       originalAmount: "Montant saisi",
       originalCurrency: "Devise saisie",
+      originalPrice: "Cours dans la devise saisie",
       bitcoinPrice: "Cours du bitcoin en {{currency}}",
       remark: "Remarque"
     },
@@ -51,11 +52,12 @@ export const EXPORT_TEXTS = {
       lines: "Détail des transactions",
       none: "Aucune transaction terminée sur cette période.",
       amount: "Montant ({{unit}})",
-      amountMixed: "Montant",
+      amountMixed: "Montant (devise)",
+      rate: "1 BTC = {{rate}} {{currency}}",
       valuesNote:
-        "Une vente compte pour le montant saisi, dans sa devise ; toute autre transaction, pour la valeur de ses bitcoins au cours noté lors de son paiement (source : CoinGecko). Une transaction sans cours noté compte en BTC.",
+        "Une vente compte pour le montant saisi, dans sa devise ; son cours est ce montant divisé par les bitcoins reçus. Toute autre transaction compte pour la valeur de ses bitcoins au cours noté lors de son paiement (source : CoinGecko). Une transaction sans cours noté n'a pas de valeur en devise : elle ne compte que dans les totaux en BTC.",
       valuesNoteImported:
-        "Une vente compte pour le montant saisi, dans sa devise ; toute autre transaction, pour la valeur de ses bitcoins au cours noté lors de son paiement (source : CoinGecko ; pour l'historique repris de votre ancien service de paiement, le cours qu'il avait enregistré). Une transaction sans cours noté compte en BTC."
+        "Une vente compte pour le montant saisi, dans sa devise ; son cours est ce montant divisé par les bitcoins reçus. Toute autre transaction compte pour la valeur de ses bitcoins au cours noté lors de son paiement (source : CoinGecko ; pour l'historique repris de votre ancien service de paiement, le cours qu'il avait enregistré). Une transaction sans cours noté n'a pas de valeur en devise : elle ne compte que dans les totaux en BTC."
     },
     sources: {
       pos: "Point de Vente",
@@ -89,6 +91,7 @@ export const EXPORT_TEXTS = {
       fiatFees: "Fees in {{currency}}",
       originalAmount: "Amount entered",
       originalCurrency: "Currency entered",
+      originalPrice: "Price in the currency entered",
       bitcoinPrice: "Bitcoin price in {{currency}}",
       remark: "Remark"
     },
@@ -114,11 +117,12 @@ export const EXPORT_TEXTS = {
       lines: "Transaction details",
       none: "No completed transaction in this period.",
       amount: "Amount ({{unit}})",
-      amountMixed: "Amount",
+      amountMixed: "Amount (currency)",
+      rate: "1 BTC = {{rate}} {{currency}}",
       valuesNote:
-        "A sale counts at the amount entered, in its currency; any other transaction, at the value of its bitcoin at the price recorded when it was paid (source: CoinGecko). A transaction without a recorded price counts in BTC.",
+        "A sale counts at the amount entered, in its currency; its price is that amount divided by the bitcoin received. Any other transaction counts at the value of its bitcoin at the price recorded when it was paid (source: CoinGecko). A transaction without a recorded price has no value in a currency: it counts in the BTC totals only.",
       valuesNoteImported:
-        "A sale counts for the amount typed, in its currency; any other transaction, for the value of its bitcoin at the rate recorded at its payment (source: CoinGecko; for the history taken over from your former payment service, the rate it had recorded). A transaction without a recorded rate counts in BTC."
+        "A sale counts at the amount entered, in its currency; its price is that amount divided by the bitcoin received. Any other transaction counts at the value of its bitcoin at the price recorded when it was paid (source: CoinGecko; for the history taken over from your former payment service, the price it had recorded). A transaction without a recorded price has no value in a currency: it counts in the BTC totals only."
     },
     sources: {
       pos: "Point of sale",
@@ -152,6 +156,7 @@ export const EXPORT_TEXTS = {
       fiatFees: "Gebühren in {{currency}}",
       originalAmount: "Erfasster Betrag",
       originalCurrency: "Erfasste Währung",
+      originalPrice: "Kurs in der erfassten Währung",
       bitcoinPrice: "Bitcoin-Kurs in {{currency}}",
       remark: "Bemerkung"
     },
@@ -177,11 +182,12 @@ export const EXPORT_TEXTS = {
       lines: "Transaktionen im Detail",
       none: "Keine abgeschlossene Transaktion in diesem Zeitraum.",
       amount: "Betrag ({{unit}})",
-      amountMixed: "Betrag",
+      amountMixed: "Betrag (Währung)",
+      rate: "1 BTC = {{rate}} {{currency}}",
       valuesNote:
-        "Ein Verkauf zählt mit dem erfassten Betrag, in seiner Währung; jede andere Transaktion mit dem Wert ihrer Bitcoin zum bei der Zahlung festgehaltenen Kurs (Quelle: CoinGecko). Eine Transaktion ohne festgehaltenen Kurs zählt in BTC.",
+        "Ein Verkauf zählt mit dem erfassten Betrag, in seiner Währung; sein Kurs ist dieser Betrag geteilt durch die erhaltenen Bitcoin. Jede andere Transaktion zählt mit dem Wert ihrer Bitcoin zum bei ihrer Zahlung festgehaltenen Kurs (Quelle: CoinGecko). Eine Transaktion ohne festgehaltenen Kurs hat keinen Wert in einer Währung: Sie zählt nur in den Summen in BTC.",
       valuesNoteImported:
-        "Ein Verkauf zählt mit dem eingegebenen Betrag in seiner Währung; jede andere Transaktion mit dem Wert ihrer Bitcoins zum bei ihrer Zahlung notierten Kurs (Quelle: CoinGecko; für den von Ihrem früheren Zahlungsdienst übernommenen Verlauf der dort erfasste Kurs). Eine Transaktion ohne notierten Kurs zählt in BTC."
+        "Ein Verkauf zählt mit dem erfassten Betrag, in seiner Währung; sein Kurs ist dieser Betrag geteilt durch die erhaltenen Bitcoin. Jede andere Transaktion zählt mit dem Wert ihrer Bitcoin zum bei ihrer Zahlung festgehaltenen Kurs (Quelle: CoinGecko; für den von Ihrem früheren Zahlungsdienst übernommenen Verlauf der dort erfasste Kurs). Eine Transaktion ohne festgehaltenen Kurs hat keinen Wert in einer Währung: Sie zählt nur in den Summen in BTC."
     },
     sources: {
       pos: "Kasse",
@@ -215,6 +221,7 @@ export const EXPORT_TEXTS = {
       fiatFees: "Gebühren in {{currency}}",
       originalAmount: "Erfasster Betrag",
       originalCurrency: "Erfasste Währung",
+      originalPrice: "Kurs in der erfassten Währung",
       bitcoinPrice: "Bitcoin-Kurs in {{currency}}",
       remark: "Bemerkung"
     },
@@ -240,11 +247,12 @@ export const EXPORT_TEXTS = {
       lines: "Transaktionen im Detail",
       none: "Keine abgeschlossene Transaktion in diesem Zeitraum.",
       amount: "Betrag ({{unit}})",
-      amountMixed: "Betrag",
+      amountMixed: "Betrag (Währung)",
+      rate: "1 BTC = {{rate}} {{currency}}",
       valuesNote:
-        "Ein Verkauf zählt mit dem erfassten Betrag, in seiner Währung; jede andere Transaktion mit dem Wert ihrer Bitcoin zum bei der Zahlung festgehaltenen Kurs (Quelle: CoinGecko). Eine Transaktion ohne festgehaltenen Kurs zählt in BTC.",
+        "Ein Verkauf zählt mit dem erfassten Betrag, in seiner Währung; sein Kurs ist dieser Betrag geteilt durch die erhaltenen Bitcoin. Jede andere Transaktion zählt mit dem Wert ihrer Bitcoin zum bei ihrer Zahlung festgehaltenen Kurs (Quelle: CoinGecko). Eine Transaktion ohne festgehaltenen Kurs hat keinen Wert in einer Währung: Sie zählt nur in den Summen in BTC.",
       valuesNoteImported:
-        "Ein Verkauf zählt mit dem eingegebenen Betrag in seiner Währung; jede andere Transaktion mit dem Wert ihrer Bitcoins zum bei ihrer Zahlung notierten Kurs (Quelle: CoinGecko; für den von Ihrem früheren Zahlungsdienst übernommenen Verlauf der dort erfasste Kurs). Eine Transaktion ohne notierten Kurs zählt in BTC."
+        "Ein Verkauf zählt mit dem erfassten Betrag, in seiner Währung; sein Kurs ist dieser Betrag geteilt durch die erhaltenen Bitcoin. Jede andere Transaktion zählt mit dem Wert ihrer Bitcoin zum bei ihrer Zahlung festgehaltenen Kurs (Quelle: CoinGecko; für den von Ihrem früheren Zahlungsdienst übernommenen Verlauf der dort erfasste Kurs). Eine Transaktion ohne festgehaltenen Kurs hat keinen Wert in einer Währung: Sie zählt nur in den Summen in BTC."
     },
     sources: {
       pos: "Kasse",
@@ -278,6 +286,7 @@ export const EXPORT_TEXTS = {
       fiatFees: "Commissioni in {{currency}}",
       originalAmount: "Importo inserito",
       originalCurrency: "Valuta inserita",
+      originalPrice: "Prezzo nella valuta inserita",
       bitcoinPrice: "Prezzo del bitcoin in {{currency}}",
       remark: "Osservazione"
     },
@@ -304,11 +313,12 @@ export const EXPORT_TEXTS = {
       lines: "Dettaglio delle transazioni",
       none: "Nessuna transazione conclusa in questo periodo.",
       amount: "Importo ({{unit}})",
-      amountMixed: "Importo",
+      amountMixed: "Importo (valuta)",
+      rate: "1 BTC = {{rate}} {{currency}}",
       valuesNote:
-        "Una vendita conta per l'importo inserito, nella sua valuta; ogni altra transazione, per il valore dei suoi bitcoin al prezzo registrato al momento del pagamento (fonte: CoinGecko). Una transazione senza prezzo registrato conta in BTC.",
+        "Una vendita conta per l'importo inserito, nella sua valuta; il suo prezzo è questo importo diviso per i bitcoin ricevuti. Ogni altra transazione conta per il valore dei suoi bitcoin al prezzo registrato al momento del pagamento (fonte: CoinGecko). Una transazione senza prezzo registrato non ha valore in valuta: conta solo nei totali in BTC.",
       valuesNoteImported:
-        "Una vendita conta per l'importo inserito, nella sua valuta; ogni altra transazione, per il valore dei suoi bitcoin al cambio registrato al momento del pagamento (fonte: CoinGecko; per la cronologia ripresa dal tuo precedente servizio di pagamento, il cambio da esso registrato). Una transazione senza cambio registrato conta in BTC."
+        "Una vendita conta per l'importo inserito, nella sua valuta; il suo prezzo è questo importo diviso per i bitcoin ricevuti. Ogni altra transazione conta per il valore dei suoi bitcoin al prezzo registrato al momento del pagamento (fonte: CoinGecko; per la cronologia ripresa dal tuo precedente servizio di pagamento, il prezzo da esso registrato). Una transazione senza prezzo registrato non ha valore in valuta: conta solo nei totali in BTC."
     },
     sources: {
       pos: "Punto vendita",
@@ -342,6 +352,7 @@ export const EXPORT_TEXTS = {
       fiatFees: "Comisiones en {{currency}}",
       originalAmount: "Importe introducido",
       originalCurrency: "Moneda introducida",
+      originalPrice: "Precio en la moneda introducida",
       bitcoinPrice: "Precio del bitcoin en {{currency}}",
       remark: "Observación"
     },
@@ -368,11 +379,12 @@ export const EXPORT_TEXTS = {
       lines: "Detalle de las transacciones",
       none: "Ninguna transacción finalizada en este periodo.",
       amount: "Importe ({{unit}})",
-      amountMixed: "Importe",
+      amountMixed: "Importe (moneda)",
+      rate: "1 BTC = {{rate}} {{currency}}",
       valuesNote:
-        "Una venta cuenta por el importe introducido, en su moneda; cualquier otra transacción, por el valor de sus bitcoins al precio registrado en su pago (fuente: CoinGecko). Una transacción sin precio registrado cuenta en BTC.",
+        "Una venta cuenta por el importe introducido, en su moneda; su precio es ese importe dividido por los bitcoins recibidos. Cualquier otra transacción cuenta por el valor de sus bitcoins al precio registrado en su pago (fuente: CoinGecko). Una transacción sin precio registrado no tiene valor en moneda: solo cuenta en los totales en BTC.",
       valuesNoteImported:
-        "Una venta cuenta por el importe introducido, en su moneda; cualquier otra transacción, por el valor de sus bitcoins al cambio registrado en su pago (fuente: CoinGecko; para el historial recuperado de tu anterior servicio de pago, el cambio que este registró). Una transacción sin cambio registrado cuenta en BTC."
+        "Una venta cuenta por el importe introducido, en su moneda; su precio es ese importe dividido por los bitcoins recibidos. Cualquier otra transacción cuenta por el valor de sus bitcoins al precio registrado en su pago (fuente: CoinGecko; para el historial recuperado de tu anterior servicio de pago, el precio que este registró). Una transacción sin precio registrado no tiene valor en moneda: solo cuenta en los totales en BTC."
     },
     sources: {
       pos: "Punto de venta",
@@ -406,6 +418,7 @@ export const EXPORT_TEXTS = {
       fiatFees: "Comissões em {{currency}}",
       originalAmount: "Montante introduzido",
       originalCurrency: "Moeda introduzida",
+      originalPrice: "Preço na moeda introduzida",
       bitcoinPrice: "Preço do bitcoin em {{currency}}",
       remark: "Observação"
     },
@@ -431,11 +444,12 @@ export const EXPORT_TEXTS = {
       lines: "Detalhe das transações",
       none: "Nenhuma transação concluída neste período.",
       amount: "Montante ({{unit}})",
-      amountMixed: "Montante",
+      amountMixed: "Montante (moeda)",
+      rate: "1 BTC = {{rate}} {{currency}}",
       valuesNote:
-        "Uma venda conta pelo montante introduzido, na sua moeda; qualquer outra transação, pelo valor dos seus bitcoins ao preço registado no seu pagamento (fonte: CoinGecko). Uma transação sem preço registado conta em BTC.",
+        "Uma venda conta pelo montante introduzido, na sua moeda; o seu preço é esse montante dividido pelos bitcoins recebidos. Qualquer outra transação conta pelo valor dos seus bitcoins ao preço registado no seu pagamento (fonte: CoinGecko). Uma transação sem preço registado não tem valor em moeda: conta apenas nos totais em BTC.",
       valuesNoteImported:
-        "Uma venda conta pelo montante introduzido, na sua moeda; qualquer outra transação, pelo valor dos seus bitcoins à cotação registada no seu pagamento (fonte: CoinGecko; para o histórico recuperado do seu anterior serviço de pagamento, a cotação que este registou). Uma transação sem cotação registada conta em BTC."
+        "Uma venda conta pelo montante introduzido, na sua moeda; o seu preço é esse montante dividido pelos bitcoins recebidos. Qualquer outra transação conta pelo valor dos seus bitcoins ao preço registado no seu pagamento (fonte: CoinGecko; para o histórico recuperado do seu anterior serviço de pagamento, o preço que este registou). Uma transação sem preço registado não tem valor em moeda: conta apenas nos totais em BTC."
     },
     sources: {
       pos: "Ponto de venda",
@@ -469,6 +483,7 @@ export const EXPORT_TEXTS = {
       fiatFees: "Kulut ({{currency}})",
       originalAmount: "Syötetty summa",
       originalCurrency: "Syötetty valuutta",
+      originalPrice: "Kurssi syötetyssä valuutassa",
       bitcoinPrice: "Bitcoinin kurssi ({{currency}})",
       remark: "Huomautus"
     },
@@ -494,11 +509,12 @@ export const EXPORT_TEXTS = {
       lines: "Tapahtumat eriteltyinä",
       none: "Ei päättyneitä tapahtumia tällä aikavälillä.",
       amount: "Summa ({{unit}})",
-      amountMixed: "Summa",
+      amountMixed: "Summa (valuutta)",
+      rate: "1 BTC = {{rate}} {{currency}}",
       valuesNote:
-        "Myynti lasketaan syötetyllä summalla, omassa valuutassaan; muut tapahtumat bitcoiniensa arvolla maksuhetkellä tallennetulla kurssilla (lähde: CoinGecko). Tapahtuma ilman tallennettua kurssia lasketaan bitcoineina (BTC).",
+        "Myynti lasketaan syötetyllä summalla, omassa valuutassaan; sen kurssi on tämä summa jaettuna vastaanotetuilla bitcoineilla. Muut tapahtumat lasketaan bitcoiniensa arvolla maksuhetkellä tallennetulla kurssilla (lähde: CoinGecko). Tapahtumalla ilman tallennettua kurssia ei ole arvoa valuuttana: se lasketaan vain BTC-summiin.",
       valuesNoteImported:
-        "Myynti lasketaan syötetyn summan mukaan sen valuutassa; muut tapahtumat bitcoiniensa arvon mukaan maksuhetkellä kirjatulla kurssilla (lähde: CoinGecko; aiemmasta maksupalvelustasi siirretyn historian osalta sen kirjaama kurssi). Tapahtuma ilman kirjattua kurssia lasketaan BTC:nä."
+        "Myynti lasketaan syötetyllä summalla, omassa valuutassaan; sen kurssi on tämä summa jaettuna vastaanotetuilla bitcoineilla. Muut tapahtumat lasketaan bitcoiniensa arvolla maksuhetkellä tallennetulla kurssilla (lähde: CoinGecko; aiemmasta maksupalvelustasi siirretyn historian osalta sen tallentama kurssi). Tapahtumalla ilman tallennettua kurssia ei ole arvoa valuuttana: se lasketaan vain BTC-summiin."
     },
     sources: {
       pos: "Kassa",

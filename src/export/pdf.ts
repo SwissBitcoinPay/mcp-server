@@ -8,9 +8,12 @@ import type { Report } from "./report.js";
  * The export's PDF (SPEC.md §20), laid out as the merchant's app's « Simple (PDF) » lays it out
  * (src/features/wallet/export/report-html.ts of the app): A4, its margins (16 and 18 mm), the
  * sattle.me logo alone at its head and foot, the business's name, the title, when it was made, the
- * period on a sand band, the summary's blocks, then the list of the lines (its header again at the
- * top of each page) and the note on the values. The texts are the report's (report.ts), checked
- * against the app's; drawn with pdfkit, as the invoice's PDF, with the app's measures.
+ * period on a sand band, the summary's blocks (each total in BTC and in the currency), then the list
+ * of the lines (its header again at the top of each page; a line's source under its label, the
+ * prices of bitcoin under its value, smaller) and the note on the values. The texts are the
+ * report's (report.ts), checked against the app's; drawn with pdfkit, as the invoice's PDF, with the
+ * app's measures: the amounts' columns as wide as their widest text, never cut (the app's
+ * `white-space: nowrap`), the label's taking what is left.
  */
 
 const MM = 72 / 25.4;
@@ -42,8 +45,8 @@ const LOGO_PATHS = [
 
 type Weight = "medium" | "bold" | "extraBold";
 
-/** The report's columns' widths (mm), the label's taking what is left. */
-const COLUMNS = { source: 26, by: 24, remark: 34, amount: 32 };
+/** The remark's column (mm); the date's and the amounts' as wide as their texts, the label's the rest. */
+const REMARK_WIDTH = 34;
 
 /**
  * The PDF of `report`, made at `madeAt` (its metadata), with `notes` of the assistant's after the
@@ -142,21 +145,42 @@ export async function exportPdf(
     return true;
   };
 
-  // The summary, block by block: a label at the left, its value at the right.
+  // The summary, block by block: a label at the left, its BTC and its value at the right, each in
+  // a column as wide as its widest text (the app's table: 5 mm on either side of a cell).
+  const summaryStyle = (kind: "lead" | "sub", width: number): Style =>
+    kind === "lead" ? { weight: "bold", size: 10.5, width } : { size: 9.5, width, color: STONE };
+  const widest = (texts: readonly { kind: "lead" | "sub"; text: string }[]) =>
+    Math.max(
+      0,
+      ...texts.map(({ kind, text }) => {
+        const { weight = "medium", size = 10 } = summaryStyle(kind, CONTENT);
+        font(weight, size);
+        return doc.widthOfString(clean(text));
+      })
+    );
+  const summaryLines = report.summary.flat();
+  const valueWidth = widest(summaryLines.map(({ kind, value }) => ({ kind, text: value })));
+  const btcWidth = widest(summaryLines.map(({ kind, btc }) => ({ kind, text: btc })));
+  const summaryLeft = MARGINS.left + 5 * MM;
+  const btcRight = MARGINS.left + CONTENT - 5 * MM - valueWidth - 10 * MM;
+  const labelWidth = btcRight - btcWidth - 10 * MM - summaryLeft;
   for (const block of report.summary) {
     y += 5 * MM;
     for (const line of block) {
-      const style: Style =
-        line.kind === "lead"
-          ? { weight: "bold", size: 10.5, width: CONTENT - 10 * MM }
-          : { size: 9.5, width: CONTENT - 10 * MM, color: STONE };
+      const style = summaryStyle(line.kind, labelWidth);
       const height = measure(line.label || " ", style) + 2 * MM;
       room(height);
-      write(line.value, MARGINS.left + 5 * MM, y + MM, { ...style, align: "right" });
-      write(line.label, MARGINS.left + 5 * MM, y + MM, {
+      write(line.value, summaryLeft, y + MM, {
         ...style,
-        width: CONTENT - 10 * MM - doc.widthOfString(clean(line.value)) - 4 * MM
+        width: CONTENT - 10 * MM,
+        align: "right"
       });
+      write(line.btc, summaryLeft, y + MM, {
+        ...style,
+        width: btcRight - summaryLeft,
+        align: "right"
+      });
+      write(line.label, summaryLeft, y + MM, style);
       y += height;
     }
   }
@@ -175,37 +199,60 @@ export async function exportPdf(
   if (report.header === null) {
     y += write(report.none ?? "", MARGINS.left, y, { width: CONTENT, color: STONE });
   } else {
-    // The date on one line (the app's `white-space: nowrap`), as wide as the longest.
-    font("medium", 9);
-    const dateWidth =
-      Math.max(...report.rows.map(([date = ""]) => doc.widthOfString(clean(date))), 20 * MM) +
-      3 * MM +
-      1;
-    const widths = [
-      dateWidth,
-      0,
-      COLUMNS.source * MM,
-      COLUMNS.by * MM,
-      ...(report.remarks ? [COLUMNS.remark * MM] : []),
-      COLUMNS.amount * MM
+    const head = report.header;
+    const last = head.length - 1;
+    const btcIndex = last - 1;
+    /** A text of a cell: its words, in the line's size or smaller (the source, a remark, a price). */
+    type Piece = { text: string; small: boolean };
+    const cellsOf = (row: (typeof report.rows)[number]): Piece[][] => [
+      [{ text: row.date, small: false }],
+      [
+        ...(row.label === "" ? [] : [{ text: row.label, small: false }]),
+        { text: row.source, small: true }
+      ],
+      ...(report.remarks ? [row.remark === "" ? [] : [{ text: row.remark, small: true }]] : []),
+      [{ text: row.btc, small: false }],
+      [{ text: row.value, small: false }, ...row.rates.map((text) => ({ text, small: true }))]
     ];
+    const pieceFont = ({ small }: Piece) => font("medium", small ? 8 : 9);
+    const textWidth = (piece: Piece) => {
+      pieceFont(piece);
+      return doc.widthOfString(clean(piece.text));
+    };
+    const headerWidth = (index: number) => {
+      font("bold", 8.5);
+      return doc.widthOfString(clean(head[index]!));
+    };
+    // The date's and the amounts' columns as wide as their widest text, on one line each; 3 mm
+    // after each column but the last.
+    const columnWidth = (index: number) =>
+      Math.max(
+        headerWidth(index),
+        ...report.rows.flatMap((row) => cellsOf(row)[index]!.map(textWidth))
+      ) + 1;
+    const widths = head.map((_, index) =>
+      index === 1
+        ? 0
+        : report.remarks && index === 2
+          ? REMARK_WIDTH * MM
+          : columnWidth(index) + (index === last ? 0 : 3 * MM)
+    );
     widths[1] = CONTENT - widths.reduce((sum, width) => sum + width, 0);
-    const last = widths.length - 1;
     const xs = widths.map(
       (_, index) => MARGINS.left + widths.slice(0, index).reduce((sum, width) => sum + width, 0)
     );
     const cellWidth = (index: number) => widths[index]! - (index === last ? 0 : 3 * MM);
+    const align = (index: number) => (index >= btcIndex ? ("right" as const) : ("left" as const));
     const header = () => {
       const style = (index: number): Style => ({
         weight: "bold",
         size: 8.5,
         width: cellWidth(index),
         color: STONE,
-        align: index === last ? "right" : "left"
+        align: align(index)
       });
-      const height =
-        Math.max(...report.header!.map((name, index) => measure(name, style(index)))) + 2 * MM;
-      report.header!.forEach((name, index) => write(name, xs[index]!, y, style(index)));
+      const height = Math.max(...head.map((name, index) => measure(name, style(index)))) + 2 * MM;
+      head.forEach((name, index) => write(name, xs[index]!, y, style(index)));
       y += height;
       doc
         .moveTo(MARGINS.left, y)
@@ -215,18 +262,25 @@ export async function exportPdf(
     };
     header();
     for (const row of report.rows) {
-      const style = (index: number): Style => {
-        const remark = report.remarks && index === last - 1;
-        return {
-          size: remark ? 8 : 9,
-          width: cellWidth(index),
-          color: remark ? STONE : INK,
-          align: index === last ? "right" : "left"
-        };
-      };
-      const height = Math.max(...row.map((cell, index) => measure(cell, style(index)))) + 4 * MM;
+      const cells = cellsOf(row);
+      const style = (index: number, piece: Piece): Style => ({
+        size: piece.small ? 8 : 9,
+        width: cellWidth(index),
+        color: piece.small ? STONE : INK,
+        align: align(index)
+      });
+      // A cell's texts one under the other, 0.5 mm apart (the app's `.label + .source`).
+      const stacked = (index: number, draw: boolean): number =>
+        cells[index]!.reduce((at, piece, place) => {
+          const gap = place === 0 ? 0 : 0.5 * MM;
+          const used = draw
+            ? write(piece.text, xs[index]!, y + 2 * MM + at + gap, style(index, piece))
+            : measure(piece.text, style(index, piece));
+          return at + gap + used;
+        }, 0);
+      const height = Math.max(...cells.map((_, index) => stacked(index, false))) + 4 * MM;
       if (room(height)) header();
-      row.forEach((cell, index) => write(cell, xs[index]!, y + 2 * MM, style(index)));
+      cells.forEach((_, index) => stacked(index, true));
       y += height;
       doc
         .moveTo(MARGINS.left, y)
@@ -237,7 +291,7 @@ export async function exportPdf(
   }
   const style: Style = { size: 8, width: CONTENT, color: STONE, ratio: 1.5 };
   let gap = 6 * MM;
-  for (const note of [...(report.notes === null ? [] : [report.notes]), ...notes]) {
+  for (const note of [report.notes, ...notes]) {
     room(measure(note, style) + gap);
     y += gap;
     y += write(note, MARGINS.left, y, style);
