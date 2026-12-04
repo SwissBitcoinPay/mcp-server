@@ -47,7 +47,9 @@ export const DEFAULT_COLUMNS: readonly ExportColumn[] = [
   "source",
   "reference",
   "bitcoinAmount",
+  "bitcoinFees",
   "fiatAmount",
+  "fiatFees",
   "bitcoinPrice",
   "remark"
 ];
