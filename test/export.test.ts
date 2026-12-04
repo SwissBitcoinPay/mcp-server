@@ -50,10 +50,11 @@ describe("the export of the transactions", () => {
     });
     const csv = result.bytes.toString("utf8");
     const [header, line] = csv.replace("\ufeff", "").split("\r\n");
-    // The app's default columns; 09:00 in Zurich; the sale's own amount, at its own price.
+    // The app's default columns; 09:00 in Zurich; the sale's own amount, at its own price; no
+    // fees for a sale.
     expect(header!.split(";")[0]).toBe("Date et heure");
     expect(line).toMatch(
-      /^03\.11\.2026 09:00;Café;Point de Vente;[0-9a-f]{64};0,00015625;12,50;80000,00;$/
+      /^03\.11\.2026 09:00;Café;Point de Vente;[0-9a-f]{64};0,00015625;;12,50;;80000,00;$/
     );
     // Other columns, as asked: « Par », and the price of its hour.
     const chosen = await assistant().exportTransactions({
