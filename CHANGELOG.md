@@ -2,10 +2,17 @@
 
 ## Unreleased
 
+## 1.0.1 (2026-12-05)
+
 - **Accounting export**: the PDF report gives each line its amount in BTC, its value and the bitcoin
   price, with totals in BTC and in the currency, as the sattle.me app 3.0.2 does; the CSV ticks the
   bitcoin price and the fees by default and adds the price in the currency entered.
   `export_transactions` has no `unit` any more (ignored when a client still sends it).
+- **Security**: `ws` 8.23.1, the WebSocket library of the connections to relays. A relay that sent
+  pings without reading the answers could make the server's memory grow without bound
+  ([GHSA-37g9-w4hg-h9qr](https://github.com/advisories/GHSA-37g9-w4hg-h9qr)); such a connection is
+  now closed. `cross-spawn` 7.1.2 in the lockfile (Windows advisories of the MCP SDK's client, which
+  this server does not run).
 
 ## 1.0.0 (2026-11-26)
 
