@@ -1,6 +1,6 @@
 {
   "name": "@sattleme/mcp-server",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "The sattle.me assistant: an MCP server that makes a merchant's invoices (numbered, with VAT, a payment link and a PDF) and follows their payment, in Claude Desktop or hosted on mcp.sattle.me.",
   "license": "Apache-2.0",

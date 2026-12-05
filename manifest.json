@@ -3,7 +3,7 @@
   "name": "sattleme-assistant",
   "display_name": "sattle.me",
   "icon": "assets/icon.png",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Makes your sattle.me invoices (numbered, with VAT, a PDF and a Bitcoin payment link) and tells whether they were paid.",
   "long_description": "The sattle.me assistant makes your business's invoices with the key you create for it in the sattle.me app (Intégrations › Créer une intégration › Assistant IA): numbered in your one series, with their VAT, a PDF and a payment link your clients pay in bitcoin, until their due date. It tells whether an invoice was paid as soon as the payments prove it.\n\nThe key never spends: every invoice pays your own wallet. It stays on this computer. Remove the assistant in the app to stop it at once.",
   "author": {

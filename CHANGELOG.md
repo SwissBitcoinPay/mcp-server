@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.0.1 (2026-12-05)
+
 - **Accounting export**: the PDF report gives each line its amount in BTC, its value and the bitcoin
   price, with totals in BTC and in the currency, as the sattle.me app 3.0.2 does; the CSV ticks the
   bitcoin price and the fees by default and adds the price in the currency entered.
