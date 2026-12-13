@@ -295,6 +295,11 @@ describe("making an invoice", () => {
 
   it.each([
     ["a blank recipient's name", { recipient: { ...request().recipient, name: " " } }, "recipient"],
+    [
+      "a recipient without an address",
+      { recipient: { ...request().recipient, street: "", postalCode: "", city: "" } },
+      "recipient"
+    ],
     ["no line", { lines: [] }, "lines: at least one"],
     [
       "a line of no quantity",

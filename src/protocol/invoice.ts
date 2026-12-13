@@ -6,6 +6,7 @@ import { parseRelayList } from "../../vendor/checkout-node/src/relays.js";
 import { isPayable, isValidLine, type InvoiceLine } from "./amounts.js";
 import {
   INVOICE_BLOCK,
+  INVOICE_OPEN_ADDRESS_VERSION,
   INVOICE_TYPE,
   INVOICE_VERSION,
   MAX_CURRENCY_DIGITS,
@@ -49,7 +50,11 @@ export type InvoiceLink = {
 };
 
 export type Invoice = {
-  version: typeof INVOICE_VERSION;
+  /**
+   * 1, or 2 for an invoice of the merchant's app whose recipient's street, postal code or city is
+   * empty: an assistant writes version 1 only.
+   */
+  version: typeof INVOICE_VERSION | typeof INVOICE_OPEN_ADDRESS_VERSION;
   id: string;
   number: InvoiceNumber;
   status: "sent";
@@ -86,13 +91,21 @@ export function isRedirectUrl(value: unknown): value is string {
   }
 }
 
-export function isRecipient(value: unknown): value is InvoiceRecipient {
+/**
+ * A recipient of an invoice of `version`: a name, and in version 1 a street, a postal code and a
+ * city, none blank; in version 2 they may be empty. An assistant's request is checked as version 1.
+ */
+export function isRecipient(
+  value: unknown,
+  version: Invoice["version"] = INVOICE_VERSION
+): value is InvoiceRecipient {
   if (!isObject(value)) return false;
+  const isAddressText = version === INVOICE_VERSION ? isFilledText : isText;
   return (
     isFilledText(value.name, MAX_RECIPIENT_FIELD) &&
-    isFilledText(value.street, MAX_RECIPIENT_FIELD) &&
-    isFilledText(value.postalCode, MAX_RECIPIENT_FIELD) &&
-    isFilledText(value.city, MAX_RECIPIENT_FIELD) &&
+    isAddressText(value.street, MAX_RECIPIENT_FIELD) &&
+    isAddressText(value.postalCode, MAX_RECIPIENT_FIELD) &&
+    isAddressText(value.city, MAX_RECIPIENT_FIELD) &&
     isText(value.reference, MAX_RECIPIENT_FIELD) &&
     typeof value.country === "string" &&
     COUNTRY.test(value.country)
@@ -130,14 +143,18 @@ function parseLink(value: unknown): InvoiceLink | null {
 }
 
 /**
- * A sent invoice's value; null for anything else (a draft, a removed draft, an invalid value).
- * Throws NewerRecordError for a newer version.
+ * A sent invoice's value, of version 1 or 2; null for anything else (a draft, a removed draft, an
+ * invalid value). Throws NewerRecordError for a version above 2.
  */
 export function parseInvoice(value: unknown): Invoice | null {
   if (!isObject(value)) return null;
   const v = value;
-  if (typeof v.version === "number" && v.version > INVOICE_VERSION) throw new NewerRecordError();
-  if (v.version !== INVOICE_VERSION || v.status !== "sent" || v.removed !== undefined) return null;
+  if (typeof v.version === "number" && v.version > INVOICE_OPEN_ADDRESS_VERSION) {
+    throw new NewerRecordError();
+  }
+  const version = v.version;
+  if (version !== INVOICE_VERSION && version !== INVOICE_OPEN_ADDRESS_VERSION) return null;
+  if (v.status !== "sent" || v.removed !== undefined) return null;
   const currency = v.currency;
   if (!isObject(currency) || typeof currency.code !== "string" || !CURRENCY.test(currency.code)) {
     return null;
@@ -158,7 +175,7 @@ export function parseInvoice(value: unknown): Invoice | null {
     return null;
   }
   const number = parseNumber(v.number);
-  if (!number || !isRecipient(v.recipient)) return null;
+  if (!number || !isRecipient(v.recipient, version)) return null;
   const lines = (v.lines as unknown[]).map((line) => parseLine(line, digits as number));
   if (lines.some((line) => line === null)) return null;
   const valid = lines as InvoiceLine[];
@@ -169,7 +186,7 @@ export function parseInvoice(value: unknown): Invoice | null {
   if (!link || !isPayable(valid, digits as number)) return null;
   const r = v.recipient;
   return {
-    version: INVOICE_VERSION,
+    version,
     id: v.id,
     number,
     status: "sent",

@@ -18,6 +18,7 @@ import {
   ownerFinalAddress,
   parseLinkPayload
 } from "../src/protocol/link.js";
+import { invoiceEvent, type Invoice } from "../src/protocol/invoice.js";
 import { makeInvoice, type MadeInvoice } from "../src/protocol/make.js";
 import { pointHour } from "../src/protocol/points.js";
 
@@ -237,6 +238,32 @@ describe("an invoice's link", () => {
         rate: null,
         imported: false,
         acceptance: null
+      }
+    ]);
+  });
+
+  it("is a line of an invoice sent without an address (version 2), with its recipient", async () => {
+    const made = await make();
+    // The merchant's app writes version 2 for a recipient of a name alone.
+    const invoice: Invoice = {
+      ...made.invoice,
+      version: 2,
+      recipient: { ...made.invoice.recipient, street: "", postalCode: "", city: "" },
+      updatedAt: made.invoice.updatedAt + 1
+    };
+    world.store(invoiceEvent(world.keys, invoice));
+    const paidAt = world.now + 60;
+    payLightning(hexToBytes(made.invoice.sent.link.key), 125_000n, paidAt);
+    world.now += 1800;
+    const merchant: InvoiceSource = { ...assistantInvoices(), by: { kind: "you" } };
+    const { lines } = await read(day(), [employee], [merchant]);
+    expect(lines).toMatchObject([
+      {
+        id: `link:${made.invoice.sent.link.id}`,
+        at: paidAt,
+        invoice: { number: "2026-0001", recipient: "Dupont SA" },
+        by: { kind: "you" },
+        sats: "125000"
       }
     ]);
   });

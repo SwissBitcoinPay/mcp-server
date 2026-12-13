@@ -29,6 +29,11 @@ export const CHANNEL_VERSION = 1;
 export const NO_INVOICING_CHANNEL_VERSION = 2;
 export const COUNTER_VERSION = 1;
 export const INVOICE_VERSION = 1;
+/**
+ * An invoice of the merchant's app whose recipient has no full address (SPEC.md §7): format 1 with
+ * `street`, `postalCode` and `city` allowed empty. An assistant writes version 1 only.
+ */
+export const INVOICE_OPEN_ADDRESS_VERSION = 2;
 export const LOT_VERSION = 2;
 export const LINK_VERSION = 4;
 export const LINK_RECORD_VERSION = 1;
