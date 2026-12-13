@@ -8,7 +8,7 @@ import createQrCode from "qrcode-generator";
 import { invoiceTotals, lineNetMinor } from "../protocol/amounts.js";
 import type { Invoicing } from "../protocol/channel.js";
 import { textLanguage, type Language } from "../protocol/constants.js";
-import { formatInvoiceNumber, type Invoice } from "../protocol/invoice.js";
+import { formatInvoiceNumber, type Invoice, type InvoiceRecipient } from "../protocol/invoice.js";
 
 import {
   countryName,
@@ -131,6 +131,20 @@ function addressLines(invoicing: Invoicing, language: Language): string[] {
     street,
     [postalCode, city].filter(Boolean).join(" "),
     country ? countryName(country, language) : ""
+  ].filter((line) => line !== "");
+}
+
+/**
+ * The recipient's address lines under its name: those typed, then its country, which only an
+ * address shows, as the business's (`addressLines`): none for a recipient of a name alone.
+ */
+export function recipientLines(recipient: InvoiceRecipient, language: Language): string[] {
+  const { street, postalCode, city, country } = recipient;
+  if (street === "" && postalCode === "" && city === "") return [];
+  return [
+    street,
+    [postalCode, city].filter(Boolean).join(" "),
+    countryName(country, language)
   ].filter((line) => line !== "");
 }
 
@@ -336,16 +350,14 @@ export async function invoicePdf(
     width: recipientWidth,
     ratio: 1.5
   });
-  recipientY += write(
-    [
-      recipient.street,
-      [recipient.postalCode, recipient.city].filter(Boolean).join(" "),
-      countryName(recipient.country, language)
-    ].join("\n"),
-    recipientX,
-    recipientY,
-    { size: 10, width: recipientWidth, ratio: 1.5 }
-  );
+  const address = recipientLines(recipient, language);
+  if (address.length > 0) {
+    recipientY += write(address.join("\n"), recipientX, recipientY, {
+      size: 10,
+      width: recipientWidth,
+      ratio: 1.5
+    });
+  }
   y = Math.max(senderY, Math.max(recipientY, y + 16.5 * MM + 24 * MM));
 
   // « Facture » and its number.

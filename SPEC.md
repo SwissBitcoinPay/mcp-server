@@ -262,13 +262,15 @@ A sealed record of type `invoice`, author the invoices author, key the invoices 
 address the invoice address of its `id`, padded to a multiple of **1024** bytes, dated by its
 `updatedAt`. Its value, which the merchant's app reads (an assistant writes every member):
 
-- `version`: 1 (a number above 1: newer format);
+- `version`: 1, or 2 when the recipient's `street`, `postalCode` or `city` is empty (the merchant's
+  app writes such an invoice, an assistant writes version 1 only); a number above 2: newer format;
 - `id`: 32 lowercase hex characters (16 random bytes from the CSPRNG);
 - `number`: `{"year": Y, "sequence": N}`, the number taken ([§6](#6-numbers-of-invoices));
 - `status`: `"sent"` (an assistant makes sent invoices only: the app ignores an assistant's draft);
-- `recipient`: an object of `name`, `street`, `postalCode`, `city` (each a text that is not blank,
-  at most 120 code units), `country` (two letters `A–Z`) and `reference` (a text of at most 120 code
-  units, `""` when none);
+- `recipient`: an object of `name` (a text that is not blank, at most 120 code units), `street`,
+  `postalCode`, `city` (each a text of at most 120 code units, not blank in version 1, possibly
+  `""` in version 2), `country` (two letters `A–Z`, kept when there is no address) and `reference`
+  (a text of at most 120 code units, `""` when none);
 - `currency`: `{"code": <three letters A–Z>, "digits": <0 to 4>}`: the merchant's currency, the
   channel's `profile.currency`, as the merchant's app invoices in the account's currency, and its
   digits in [spec/currencies.json](spec/currencies.json)
@@ -858,7 +860,7 @@ PDF's language among the app's (German in its two variants), the card's own firs
 | Counter type / version       | `invoice-counter-shared` / 1                            |
 | Channel type / versions      | `team-channel` / 1, 2 (without invoices)                |
 | Counter writers in a channel | 64 at most                                              |
-| Invoice type / version       | `invoice` / 1                                           |
+| Invoice type / versions      | `invoice` / 1, 2 (a recipient without a full address)   |
 | Invoice padding              | 1024 bytes                                              |
 | Lines                        | 1 to 50                                                 |
 | Line name, recipient fields  | 120 code units                                          |

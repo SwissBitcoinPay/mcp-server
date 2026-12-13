@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Accounting export**: reads the invoices the sattle.me app sends to a client without a full
+  address (their format of version 2), instead of failing with « newer format ». A self-hosted
+  server is updated before the merchant's app sends such an invoice.
+
 ## 1.0.1 (2026-12-05)
 
 - **Accounting export**: the PDF report gives each line its amount in BTC, its value and the bitcoin

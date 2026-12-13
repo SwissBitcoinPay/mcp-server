@@ -1,7 +1,7 @@
 import { bytesToHex, hexToBytes } from "@noble/hashes/utils.js";
 import { describe, expect, it } from "vitest";
 
-import { openRecord } from "../vendor/checkout-node/src/nostr/record.js";
+import { NewerRecordError, openRecord } from "../vendor/checkout-node/src/nostr/record.js";
 import { invoiceTotals } from "../src/protocol/amounts.js";
 import { INVOICE_TYPE } from "../src/protocol/constants.js";
 import {
@@ -146,7 +146,31 @@ describe("an invoice", () => {
     expect(parseInvoice({ ...(vectors.invoice.value as object), ...change })).toBeNull();
   });
 
+  const recipient = (vectors.invoice.value as Invoice).recipient;
+  const noAddress = { ...recipient, street: "", postalCode: "", city: "" };
+
+  it("of version 2 is read without an address, its version kept", () => {
+    const value = { ...(vectors.invoice.value as Invoice), version: 2, recipient: noAddress };
+    expect(parseInvoice(value)).toEqual(value);
+    const city = { ...noAddress, city: "Neuchâtel" };
+    expect(parseInvoice({ ...value, recipient: city })?.recipient).toEqual(city);
+  });
+
+  it("of version 2 still names its recipient", () => {
+    const value = { ...(vectors.invoice.value as Invoice), version: 2 };
+    expect(parseInvoice({ ...value, recipient: { ...noAddress, name: " " } })).toBeNull();
+  });
+
+  it("of version 1 has a full address", () => {
+    for (const blank of ["street", "postalCode", "city"]) {
+      const change = { recipient: { ...recipient, [blank]: "" } };
+      expect(parseInvoice({ ...(vectors.invoice.value as object), ...change })).toBeNull();
+    }
+  });
+
   it("of a newer version is told so", () => {
-    expect(() => parseInvoice({ ...(vectors.invoice.value as object), version: 2 })).toThrow();
+    expect(() => parseInvoice({ ...(vectors.invoice.value as object), version: 3 })).toThrow(
+      NewerRecordError
+    );
   });
 });
