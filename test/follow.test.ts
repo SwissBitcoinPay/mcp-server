@@ -12,7 +12,7 @@ import { readChannel } from "../src/protocol/channel.js";
 import { withCall } from "../src/protocol/context.js";
 import { followInvoice } from "../src/protocol/follow/follow.js";
 import type { Invoice } from "../src/protocol/invoice.js";
-import { linkAddress, linkSale, ownerFinalAddress } from "../src/protocol/link.js";
+import { linkAddress, linkSale, ownerFinalAddress, parseSaleFinal } from "../src/protocol/link.js";
 import { makeInvoice, type MadeInvoice } from "../src/protocol/make.js";
 import { acceptanceKeys } from "../src/protocol/follow/sale.js";
 import { pointHour, satsAt } from "../src/protocol/points.js";
@@ -120,6 +120,34 @@ function saleOwnerSecret(saleKey: Uint8Array): Uint8Array {
   const tweaked = ((even ? secret : order - secret) + tweak) % order;
   return hexToBytes(tweaked.toString(16).padStart(64, "0"));
 }
+
+describe("a final version paid by bank card", () => {
+  const fiat = { minor: 100_000, digits: 2, currency: "CHF" };
+  const expired = {
+    status: "expired",
+    received: "0",
+    due: null,
+    point: null,
+    lightning: [],
+    onchain: null,
+    link: "ab".repeat(32)
+  };
+  const parse = (changes: Record<string, unknown>) =>
+    parseSaleFinal({ ...expired, ...changes }, fiat, null);
+
+  it("is an expired one that names when it was read at Stripe, nothing else", () => {
+    expect(parse({ card: { at: 1_793_000_000 } })).toMatchObject({
+      status: "expired",
+      received: 0n,
+      card: { at: 1_793_000_000 }
+    });
+    expect(parse({})).not.toHaveProperty("card");
+    expect(parse({ status: "canceled", card: { at: 1_793_000_000 } })).toBeNull();
+    for (const card of [null, 7, {}, { at: 0 }, { at: 1.5 }, { at: "1793000000" }]) {
+      expect(parse({ card })).toBeNull();
+    }
+  });
+});
 
 describe("following an invoice", () => {
   it("is open while nothing was paid", async () => {
@@ -286,7 +314,16 @@ describe("following an invoice", () => {
     expect(world.paid.has(unpaid.paymentHash)).toBe(false);
   });
 
-  it("takes the merchant's final version when there is one", async () => {
+  const card = { at: 1_793_000_000 };
+  it.each([
+    [
+      "canceled",
+      { status: "canceled" },
+      { state: "canceled", received: 0n, due: null, accepted: false, method: null }
+    ],
+    // On Stripe's page: never told as expired.
+    ["paid by bank card", { status: "expired", card }, { state: "paid_by_card", at: card.at }]
+  ])("takes the merchant's final version when there is one: %s", async (_, final, status) => {
     const { invoice } = await make();
     const saleKey = hexToBytes(invoice.sent.link.key);
     const copy = (
@@ -309,13 +346,13 @@ describe("following an invoice", () => {
           ...payload,
           onchainAddress: null,
           final: {
-            status: "canceled",
             received: "0",
             due: null,
             point: null,
             lightning: [],
             onchain: null,
-            link: invoice.sent.link.id
+            link: invoice.sent.link.id,
+            ...final
           }
         },
         signer: saleOwnerSecret(saleKey),
@@ -324,14 +361,7 @@ describe("following an invoice", () => {
         createdAt: world.now + 10
       })
     );
-    expect((await follow(invoice)).status).toEqual({
-      source: "final",
-      state: "canceled",
-      received: 0n,
-      due: null,
-      accepted: false,
-      method: null
-    });
+    expect((await follow(invoice)).status).toEqual({ source: "final", ...status });
   });
 
   describe("canceled, then paid all the same", () => {

@@ -364,6 +364,26 @@ describe("an invoice's link", () => {
     expect(await read()).toMatchObject({ lines: [], setAside: [] });
   });
 
+  it("is no line once paid by bank card: its money is in Stripe", async () => {
+    const made = await make();
+    finalize(
+      made,
+      {
+        status: "expired",
+        received: "0",
+        due: null,
+        point: null,
+        lightning: [],
+        onchain: null,
+        card: { at: world.now + 60 }
+      },
+      world.now + 60,
+      { onchainAddress: null }
+    );
+    world.now += 1800;
+    expect(await read()).toMatchObject({ lines: [], setAside: [] });
+  });
+
   it("is no line of a period it was not paid in", async () => {
     const made = await make();
     payLightning(hexToBytes(made.invoice.sent.link.key), 125_000n, world.now + 60);
