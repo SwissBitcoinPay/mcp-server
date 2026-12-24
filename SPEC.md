@@ -579,6 +579,9 @@ A **valid final version** is the link's payload (version 4 as published) and `fi
 above 0>, "sats": <decimal string above 0>}, none twice], "sats": <their sum>}`;
 - `link`: the link's author;
 - expired or canceled: `due` and `point` `null` and `received` `0`;
+- `card` (optional, in an expired one only): `{"at": <Unix s above 0>}`: the sale was paid by bank
+  card on Stripe's page, and a device of the merchant read it there at `at`; nothing was received in
+  bitcoin;
 - paid or underpaid: `due` the sats of the payload's `fiat` at `point.rate`
   ([§9](#9-points-of-the-hour)), above 0, `point.hour` an hour above 0; underpaid:
   `0 < received < due`; paid: `received ≥ due`, or `accepted: true` with something paid on-chain
@@ -586,7 +589,14 @@ above 0>, "sats": <decimal string above 0>}, none twice], "sats": <their sum>}`;
   paid one).
 
 A final version that is not so is ignored. A valid one **prevails**: the invoice's status is its
-status (`paid`, `underpaid` ended, `expired`, `canceled`), whatever the assistant would judge.
+status (`paid`, `underpaid` ended, `expired`, `canceled`), whatever the assistant would judge; an
+expired one with `card` is **paid by card**, never told as expired. The link's own final version and
+the merchant's may both hold it.
+
+A link that takes a bank card names it in its payload (`card`), and its payer's page announces their
+return from Stripe's page on the link's relays. That announcement proves nothing and the assistant
+does not read it: until the final version, the invoice's status is the one its payments in bitcoin
+give.
 
 ### The sale's payments
 
@@ -1000,8 +1010,8 @@ each address kept.
    assistant's `invoices` (their number and recipient). Each link is read back
    ([§15](#15-following-a-payment); a link of a point of sale is of version 3: no start, no
    redirection, its sale 600 seconds until its end): its final version, when there is one, gives
-   its payments (paid: a line; underpaid: a line once the merchant accepted it; expired or
-   canceled: none); without one, its proven payments ([§15](#15-following-a-payment), The sale's
+   its payments (paid: a line; underpaid: a line once the merchant accepted it; expired, paid by
+   card included, or canceled: none); without one, its proven payments ([§15](#15-following-a-payment), The sale's
    payments, 1 and 2) are its line. A Lightning payment is dated by its invoice's timestamp. A sale
    of a point of sale shared as a link is the link's line only.
 5. **The integrations' sales**: the Lightning witnesses of each integration

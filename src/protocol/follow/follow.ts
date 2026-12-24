@@ -43,7 +43,9 @@ export type PaymentStatus =
       due: bigint | null;
       accepted: boolean;
       method: "lightning" | "onchain" | "mixed" | null;
-    };
+    }
+  /** Paid by bank card on Stripe's page, nothing received in bitcoin; `at`: Unix seconds. */
+  | { source: "final"; state: "paid_by_card"; at: number };
 
 export type Followed = {
   status: PaymentStatus;
@@ -58,6 +60,13 @@ function checking(reason: CheckingReason): Followed {
 }
 
 function fromFinal(final: SaleFinal): Followed {
+  if (final.card) {
+    return {
+      status: { source: "final", state: "paid_by_card", at: final.card.at },
+      lightning: [],
+      onchain: []
+    };
+  }
   const hasLightning = final.lightning.length > 0;
   const hasOnchain = final.onchain !== null;
   return {

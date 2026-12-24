@@ -1,6 +1,6 @@
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { depositAddress } from "../vendor/checkout-node/test/helpers/chain.js";
 
@@ -17,6 +17,7 @@ import { World } from "./helpers/world.js";
 
 let world: World;
 let client: Client;
+let assistant: Assistant;
 
 const invoiceArgs = {
   recipient: {
@@ -56,7 +57,7 @@ beforeEach(async () => {
   world.publishChannel(world.channelValue(world.now - 100), world.now - 100);
   world.publishLot([depositAddress("tools 1")], world.now - 90);
   world.setPoints("CHF", pointHour(world.now) - 48 * 3600, pointHour(world.now) + 3600, 80_000);
-  const assistant = new Assistant(world.keyText, () => world.services());
+  assistant = new Assistant(world.keyText, () => world.services());
   const server = createMcpServer(
     { assistant: () => assistant, timeZone: "Europe/Zurich", language: "fr", pdfDirectory: null },
     "0.0.0-test"
@@ -320,6 +321,24 @@ describe("the tools", () => {
     expect(listed.value).toMatchObject({ count: 1, invoices: [{ number: "2026-0001" }] });
     const status = await call("invoice_status", { reference: "2026-0001" });
     expect(status.value).toMatchObject({ status: { state: "open" } });
+
+    // Settled by the merchant's app, paid by bank card: never told as expired nor in sats.
+    const { invoice } = await assistant.follow("2026-0001");
+    vi.spyOn(assistant, "follow").mockResolvedValueOnce({
+      invoice,
+      followed: {
+        status: { source: "final", state: "paid_by_card", at: Date.UTC(2026, 10, 5, 9) / 1000 },
+        lightning: [],
+        onchain: []
+      }
+    });
+    const byCard = await call("invoice_status", { reference: "2026-0001" });
+    expect(byCard.value.status).toEqual({
+      state: "paid_by_card",
+      settledByTheApp: true,
+      meaning: expect.stringMatching(/Stripe account, no bitcoin was received/) as string,
+      paidAt: "2026-11-05T09:00:00.000Z"
+    });
 
     const pdf = (await client.callTool({
       name: "invoice_pdf",

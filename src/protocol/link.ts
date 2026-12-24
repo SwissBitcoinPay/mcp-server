@@ -278,6 +278,11 @@ export type SaleFinal = {
   onchain: FinalOnchain | null;
   link: string;
   accepted: boolean;
+  /**
+   * Paid by bank card on Stripe's page, in an expired one only (nothing was received in bitcoin):
+   * when the merchant's app read it there (Unix seconds). Absent otherwise.
+   */
+  card?: { at: number };
 };
 
 function isPositiveSafe(value: unknown): value is number {
@@ -365,6 +370,8 @@ export function parseSaleFinal(
   }
   if (typeof v.received !== "string" || !SATS.test(v.received) || !isHex32(v.link)) return null;
   if (v.accepted !== undefined && (v.accepted !== true || status !== "paid")) return null;
+  const cardAt = isObject(v.card) ? v.card.at : undefined;
+  if (v.card !== undefined && (status !== "expired" || !isPositiveSafe(cardAt))) return null;
   const accepted = v.accepted === true;
   const lightning = lightningOf(v.lightning);
   const onchain = onchainOf(v.onchain, address);
@@ -375,7 +382,13 @@ export function parseSaleFinal(
   const base = { received, lightning, onchain, link: v.link, accepted };
   if (status === "expired" || status === "canceled") {
     return v.due === null && v.point === null && received === 0n
-      ? { status, due: null, point: null, ...base }
+      ? {
+          status,
+          due: null,
+          point: null,
+          ...base,
+          ...(isPositiveSafe(cardAt) ? { card: { at: cardAt } } : {})
+        }
       : null;
   }
   const point = v.point;

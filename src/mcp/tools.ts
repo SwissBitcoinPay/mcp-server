@@ -396,6 +396,15 @@ function summary(invoice: Invoice) {
 function explained(status: PaymentStatus) {
   const sats = (value: bigint | null | undefined) =>
     value === null || value === undefined ? null : `${value} sats`;
+  if (status.source === "final" && status.state === "paid_by_card") {
+    return {
+      state: "paid_by_card",
+      settledByTheApp: true,
+      meaning:
+        "Paid by bank card on Stripe's page: the money is in the merchant's Stripe account, no bitcoin was received in their wallet.",
+      paidAt: new Date(status.at * 1000).toISOString()
+    };
+  }
   if (status.source === "final") {
     return {
       state: status.state,
@@ -715,7 +724,7 @@ export function createMcpServer(options: ToolOptions, version: string): McpServe
       {
         title: "Invoice payment status",
         description:
-          'Whether an invoice was paid, by the rule the merchant\'s app settles it with: "paid" only once proven. reference: its number (2026-0042) or id.',
+          'Whether an invoice was paid, by the rule the merchant\'s app settles it with: "paid" only once proven, "paid_by_card" when the money is in the merchant\'s Stripe account. reference: its number (2026-0042) or id.',
         inputSchema: { reference: z.string() },
         annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
       },

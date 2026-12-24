@@ -325,6 +325,7 @@ export async function readLinkLines(call: Call, options: LinkOptions): Promise<L
     let fiat = sale.fiat;
     let acceptance: Line["acceptance"] = null;
     if (final) {
+      // Nothing received in bitcoin, paid by bank card (`card`) included: its money is in Stripe.
       if (final.status === "expired" || final.status === "canceled") {
         return { line: null, aside: null };
       }
