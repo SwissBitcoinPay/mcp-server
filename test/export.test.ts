@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { Assistant } from "../src/assistant.js";
 import { pointHour } from "../src/protocol/points.js";
 
-import { grantExport, paidTillSale } from "./helpers/export-world.js";
+import { grantExport, paidTillSale, WALLET_SENDS, walletFee } from "./helpers/export-world.js";
 import { World } from "./helpers/world.js";
 
 /*
@@ -66,6 +66,43 @@ describe("the export of the transactions", () => {
     expect(chosen.bytes.toString("utf8").split("\r\n")[1]).toBe(
       "03.11.2026 09:00;Vous;CHF;80000,00"
     );
+  });
+
+  it("tells the sattle.me fees published of a sale, and their total under the total received", async () => {
+    grant();
+    const reference = tillSale();
+    walletFee(world, { reference, feeSats: "100" });
+    walletFee(world, { reference, feeSats: "56", part: "released" });
+    const period = { first: "2026-11-03", last: "2026-11-03" };
+    const csv = await assistant().exportTransactions({
+      ...period,
+      format: "csv",
+      columns: ["bitcoinAmount", "bitcoinFees", "fiatAmount", "fiatFees"]
+    });
+    // 156 of the 15 625 sats of CHF 12.50: 12.48 centimes.
+    expect(csv.bytes.toString("utf8").split("\r\n")[1]).toBe("0,00015625;0,00000156;12,50;0,12");
+    const pdf = await assistant().exportTransactions({ ...period, format: "pdf" });
+    expect(pdf.summary[1]!.map(({ kind, label }) => [kind, label])).toEqual([
+      ["lead", "Montant total encaissé"],
+      ["sub", "Frais sattle.me"]
+    ]);
+    expect(pdf.summary[1]![1]).toMatchObject({ btc: "−0,00000156 BTC", value: "−0,12 CHF" });
+  });
+
+  it("asks each relay once for the sendings and the fees, which have one author", async () => {
+    grant();
+    await assistant().exportTransactions({
+      first: "2026-11-03",
+      last: "2026-11-03",
+      format: "csv"
+    });
+    const asked = world.relays.map(
+      (relay) =>
+        world.net.get(relay).queries.filter(({ authors }) => authors?.includes(WALLET_SENDS.author))
+          .length
+    );
+    // A relay may not be asked at all once a majority answered.
+    expect(Math.max(...asked)).toBe(1);
   });
 
   it("is the app's report as a PDF, with what it does not hold", async () => {

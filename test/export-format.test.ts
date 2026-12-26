@@ -38,7 +38,9 @@ type VectorCase = {
 
 const vectors = JSON.parse(
   readFileSync(join(import.meta.dirname, "..", "vectors", "app", "export.json"), "utf8")
-) as { lines: Line[]; cases: VectorCase[] };
+) as { lines: Line[]; fees: Record<string, string>; cases: VectorCase[] };
+/** The sattle.me fees published, by the reference of their payment. */
+const fees = new Map(Object.entries(vectors.fees).map(([key, sats]) => [key, BigInt(sats)]));
 
 const unescape = (text: string) =>
   text
@@ -129,7 +131,7 @@ describe("the export's files, as the app's vectors (vectors/app/export.json)", (
     describe(vector.name, () => {
       const { options } = vector;
       const lines = vectors.lines.filter(({ id }) => vector.lines.includes(id));
-      const rows = exportRows(lines, options.range);
+      const rows = exportRows(lines, options.range, fees);
       const values = rowValues(rows);
       const texts = EXPORT_TEXTS[options.language];
       const digits = currencyDigits(options.currency);
@@ -183,7 +185,7 @@ describe("the export's PDF", () => {
     const lines = Array.from({ length: 6 }, (_, copy) =>
       vectors.lines.map((line) => ({ ...line, id: `${line.id}#${copy}` }))
     ).flat();
-    const rows = exportRows(lines, options.range);
+    const rows = exportRows(lines, options.range, fees);
     const report = exportReport(rows, rowValues(rows), {
       businessName: options.businessName,
       days: options.days,

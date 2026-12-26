@@ -14,10 +14,11 @@ import { exportRows, rowValues, type Line } from "./lines.js";
 import { EXPORT_NOTES } from "./notes.js";
 import { exportPdf } from "./pdf.js";
 import { exportReport, type SummaryLine } from "./report.js";
+import { feesOf } from "./sources/fees.js";
 import { readHistoryLines } from "./sources/history.js";
 import { integrationSeatsOf, readIntegrationLines } from "./sources/integrations.js";
 import { invoiceSourcesOf, linkSeatsOf, readLinkLines } from "./sources/links.js";
-import { readSendLines } from "./sources/sends.js";
+import { readSendLines, readWalletEvents } from "./sources/sends.js";
 import { readTillLines, tillSeatsOf, type SetAside } from "./sources/till.js";
 import { EXPORT_TEXTS, fill } from "./texts.js";
 
@@ -118,8 +119,11 @@ export async function exportTransactions(
 
   const auth = keys.member.nostr;
   const { relays } = channel;
-  const [sends, history, till, links, integrations] = await Promise.all([
-    readSendLines(call, relays, grant.account, auth, range),
+  const { walletSends } = grant.account;
+  const walletEvents = readWalletEvents(call, relays, walletSends, auth, range);
+  const [sends, fees, history, till, links, integrations] = await Promise.all([
+    readSendLines(call, relays, grant.account, auth, range, walletEvents),
+    walletEvents.then((events) => feesOf(events, walletSends)),
     readHistoryLines(call, relays, grant.account.legacyHistory, auth, range),
     readTillLines(call, {
       relays,
@@ -167,7 +171,7 @@ export async function exportTransactions(
   const priced = await withRates(call, sales, channel.currency, now);
   const lines = [...sends, ...history.lines, ...priced];
 
-  const rows = exportRows(lines, range);
+  const rows = exportRows(lines, range, fees);
   const values = rowValues(rows);
   const digits = currencyDigits(channel.currency);
   // German as the locale's region writes it (« de » with « de-CH »: Swiss German), as the app does.

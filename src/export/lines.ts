@@ -59,7 +59,10 @@ export type Line = {
 
 export type RowKind = "paid" | "received" | "sent";
 
-/** A line as the files write it: its kind, its sats signed (sent negative), its fees. */
+/**
+ * A line as the files write it: its kind, its sats signed (sent negative), its fees: what the wallet
+ * paid to send, or sattle.me's on a line received (null when none is published).
+ */
 export type Row = { line: Line; kind: RowKind; sats: bigint; feeSats: bigint | null };
 
 const KINDS = {
@@ -70,12 +73,32 @@ const KINDS = {
   send: "sent"
 } as const;
 
+/** « Référence » of a payment, as the merchant's app writes it. */
+export function referenceOf(payment: LinePayment): string {
+  return payment.paymentHash ?? payment.txId ?? payment.id;
+}
+
 /**
  * The rows of `lines` within `range` (both bounds included), the oldest first, then by id (UTF-16
- * order): a line without a payment of the wallet only when it is of the v2 history.
+ * order): a line without a payment of the wallet only when it is of the v2 history. `fees`:
+ * sattle.me's, in sats, by the reference of the payment received.
  */
-export function exportRows(lines: readonly Line[], range: { start: number; end: number }): Row[] {
+export function exportRows(
+  lines: readonly Line[],
+  range: { start: number; end: number },
+  fees: ReadonlyMap<string, bigint>
+): Row[] {
   const rows: Row[] = [];
+  // Each counts once: one transaction may pay several lines.
+  const left = new Map(fees);
+  const receivedFees = (line: Line) =>
+    line.payments.reduce<bigint | null>((total, payment) => {
+      const reference = referenceOf(payment);
+      const fee = left.get(reference);
+      if (fee === undefined) return total;
+      left.delete(reference);
+      return (total ?? 0n) + fee;
+    }, null);
   for (const line of lines) {
     if (line.at < range.start || line.at > range.end) continue;
     if (line.payments.length === 0 && !line.imported) continue;
@@ -85,15 +108,17 @@ export function exportRows(lines: readonly Line[], range: { start: number; end: 
       line,
       kind,
       sats: kind === "sent" ? -sats : sats,
-      // A v2 history row tells no fee: none, never « 0 ».
+      // None told (a v2 history row, a payment received without one published): null, never « 0 ».
       feeSats:
-        kind === "sent" && !line.imported
-          ? line.payments.reduce(
-              (total, payment) =>
-                payment.status === "completed" ? total + BigInt(payment.feeSats) : total,
-              0n
-            )
-          : null
+        kind !== "sent"
+          ? receivedFees(line)
+          : line.imported
+            ? null
+            : line.payments.reduce(
+                (total, payment) =>
+                  payment.status === "completed" ? total + BigInt(payment.feeSats) : total,
+                0n
+              )
     });
   }
   return rows.sort(
@@ -115,7 +140,7 @@ export type RowValue = {
   minor: bigint;
   currency: string;
   digits: number;
-  /** A sending's fees at the same rate; null for anything else. */
+  /** The row's fees at the price of its value; null when none are told. */
   feeMinor: bigint | null;
   /** The sale's own amount (not a conversion). */
   own: boolean;
@@ -215,12 +240,14 @@ export function merchantRate(row: Row, value: RowValue | null, currency: string)
 export function rowValue(row: Row): RowValue | null {
   const { line } = row;
   const rate = line.rate;
+  const sats = abs(row.sats);
   if (line.fiat !== null) {
+    const minor = BigInt(line.fiat.minor);
     return {
-      minor: BigInt(line.fiat.minor),
+      minor,
       currency: line.fiat.currency,
       digits: line.fiat.digits,
-      feeMinor: null,
+      feeMinor: row.feeSats === null || sats === 0n ? null : roundHalfUp(row.feeSats * minor, sats),
       own: true,
       rate,
       shown: ownRate(row)
@@ -228,7 +255,6 @@ export function rowValue(row: Row): RowValue | null {
   }
   if (rate === null) return null;
   const digits = currencyDigits(rate.currency);
-  const sats = abs(row.sats);
   const minor = satsToMinor(sats, digits, rate.rate);
   return {
     minor: row.sats < 0n ? -minor : minor,
