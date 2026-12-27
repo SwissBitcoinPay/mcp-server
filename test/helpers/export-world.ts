@@ -1,7 +1,7 @@
 import { schnorr } from "@noble/curves/secp256k1.js";
 import { hmac } from "@noble/hashes/hmac.js";
 import { sha256 } from "@noble/hashes/sha2.js";
-import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
+import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 
 import { declarationEvent } from "../../vendor/checkout-node/src/declaration.js";
 import { sealRecord } from "../../vendor/checkout-node/src/nostr/record.js";
@@ -14,7 +14,8 @@ import { bytes, type World } from "./world.js";
 /*
  * What the export's tests set up on the test merchant's relays: the merchant's grant of the export
  * to the assistant (as the app writes it), and a sale of the owner's point of sale paid over
- * Lightning at PAID_AT (its record with its proof, its declaration).
+ * Lightning at PAID_AT (its record with its proof, its declaration), and the sattle.me fee of a
+ * payment.
  */
 
 const DEVICE_SECRET = bytes(90);
@@ -25,6 +26,8 @@ const readKeys = (seed: number) => ({
   encryptionKey: bytesToHex(bytes(seed + 1)),
   addressKey: bytesToHex(bytes(seed + 2))
 });
+const WALLET_SENDS_SEED = 120;
+export const WALLET_SENDS = readKeys(WALLET_SENDS_SEED);
 /** 03.11.2026 08:00 UTC, 09:00 in Zurich. */
 export const PAID_AT = 1_793_692_800;
 export const FIAT = { minor: 1_250, digits: 2, currency: "CHF" };
@@ -48,7 +51,7 @@ export function grantExport(world: World, allowed = true, at = world.now - 3600)
         registryReader: bytesToHex(world.readerSecret),
         invoices: readKeys(100),
         paymentRates: readKeys(110),
-        walletSends: readKeys(120),
+        walletSends: WALLET_SENDS,
         archive: readKeys(130),
         legacyHistory: readKeys(140)
       },
@@ -74,8 +77,8 @@ export function grantExport(world: World, allowed = true, at = world.now - 3600)
   );
 }
 
-/** A sale of the owner's point of sale, paid over Lightning at PAID_AT. */
-export function paidTillSale(world: World) {
+/** A sale of the owner's point of sale, paid over Lightning at PAID_AT: its payment hash. */
+export function paidTillSale(world: World): string {
   const sale = linkSale(
     bytes(95),
     { registryKey: bytesToHex(world.registryKey), registryReader: world.reader },
@@ -116,6 +119,36 @@ export function paidTillSale(world: World) {
       encryptionKey: RECORDS_KEY,
       address: bytesToHex(
         hmac(sha256, RECORDS_ADDRESS_KEY, utf8ToBytes(`sale:${invoice.paymentHash}`))
+      ),
+      createdAt: PAID_AT
+    })
+  );
+  return invoice.paymentHash;
+}
+
+/** The app's record of a sattle.me fee, `changes` made to its value, at `subject`'s address. */
+export function walletFee(world: World, changes: Record<string, unknown> = {}, subject?: string) {
+  const value = {
+    version: 1,
+    payment: "payment-1",
+    at: PAID_AT,
+    part: "kept",
+    feeSats: "156",
+    reference: "ab".repeat(32),
+    ...changes
+  };
+  world.store(
+    sealRecord({
+      type: "wallet-fee",
+      value,
+      signer: bytes(WALLET_SENDS_SEED),
+      encryptionKey: hexToBytes(WALLET_SENDS.encryptionKey),
+      address: bytesToHex(
+        hmac(
+          sha256,
+          hexToBytes(WALLET_SENDS.addressKey),
+          utf8ToBytes(subject ?? `wallet-fee/${value.part}/${value.payment}`)
+        )
       ),
       createdAt: PAID_AT
     })

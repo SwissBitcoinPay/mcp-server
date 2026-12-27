@@ -6,11 +6,11 @@ import { fill, type ExportTexts } from "./texts.js";
 /*
  * What the export's PDF says (SPEC.md §20), as the merchant's app's « Simple (PDF) » says it
  * (src/features/wallet/export/report-html.ts of the app): the business, the title, when it was
- * made, the period, the summary's blocks (the lines counted by source, what came in, what went out
- * and what sending cost, each in BTC and in the currency, one total per currency), then the list of
- * the lines (each in BTC and in the currency, its source under its label, the prices of bitcoin
- * under its value) and a note on the values. The texts and amounts are the app's to the character;
- * pdf.ts lays them out.
+ * made, the period, the summary's blocks (the lines counted by source, what came in and sattle.me's
+ * fees on it, what went out and what sending cost, each in BTC and in the currency, one total per
+ * currency), then the list of the lines (each in BTC and in the currency, its source under its
+ * label, the prices of bitcoin under its value) and a note on the values. The texts and amounts are
+ * the app's to the character; pdf.ts lays them out.
  */
 
 /** An amount of a currency, in its minor units. */
@@ -138,15 +138,20 @@ export function exportReport(
   const received = new Total();
   const sent = new Total();
   const fees = new Total();
+  const sattleFees = new Total();
   const counts = new Map<string, number>();
   // A sending whose fees are not told (v2 history): no total of the fees, never « 0 ».
   const feesKnown = rows.every((row) => row.kind !== "sent" || row.feeSats !== null);
+  const sattleFeesTold = rows.some((row) => row.kind !== "sent" && row.feeSats !== null);
   rows.forEach((row, index) => {
     counts.set(row.line.source, (counts.get(row.line.source) ?? 0) + 1);
     if (row.kind === "sent") {
       sent.add(row.sats, valueOf(index));
       if (row.feeSats !== null) fees.add(row.feeSats, feeOf(index));
-    } else received.add(row.sats, valueOf(index));
+    } else {
+      received.add(row.sats, valueOf(index));
+      if (row.feeSats !== null) sattleFees.add(row.feeSats, feeOf(index));
+    }
   });
 
   const count = (kind: "lead" | "sub", label: string, n: number): SummaryLine => ({
@@ -181,7 +186,10 @@ export function exportReport(
         return n === 0 ? [] : [count("sub", texts.pdf.countOf[source], n)];
       })
     ],
-    amounts("lead", texts.pdf.received, received, false),
+    [
+      ...amounts("lead", texts.pdf.received, received, false),
+      ...(sattleFeesTold ? amounts("sub", texts.pdf.sattleFees, sattleFees, true) : [])
+    ],
     ...(counts.has("send")
       ? [
           [

@@ -7,7 +7,7 @@ import {
   plainMinor,
   plainRate
 } from "./format.js";
-import { merchantRate, ownRate, type Row, type RowValue } from "./lines.js";
+import { merchantRate, ownRate, referenceOf, type Row, type RowValue } from "./lines.js";
 import { fill, type ExportTexts } from "./texts.js";
 
 /*
@@ -134,11 +134,7 @@ function rowNetworks(row: Row, texts: ExportTexts): string {
 }
 
 function rowReferences(row: Row): string {
-  return [
-    ...new Set(
-      row.line.payments.map((payment) => payment.paymentHash ?? payment.txId ?? payment.id)
-    )
-  ].join(" ");
+  return [...new Set(row.line.payments.map(referenceOf))].join(" ");
 }
 
 /** The part of `minor` that `received` of `sats` pays, and the rest (the app's splitFiat). */

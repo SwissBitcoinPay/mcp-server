@@ -8,8 +8,9 @@ import { RelayNet } from "../vendor/checkout-node/test/helpers/relay.js";
 
 import type { ExportKeys } from "../src/export/grant.js";
 import type { Line } from "../src/export/lines.js";
+import { feesOf } from "../src/export/sources/fees.js";
 import { monthsOf, readHistoryLines } from "../src/export/sources/history.js";
-import { readSendLines } from "../src/export/sources/sends.js";
+import { readSendLines, readWalletEvents } from "../src/export/sources/sends.js";
 import { readTillLines, tillSeatsOf } from "../src/export/sources/till.js";
 import { FakeChain, payment } from "../vendor/checkout-node/test/helpers/chain.js";
 import { fakeFetch } from "../vendor/checkout-node/test/helpers/fetch.js";
@@ -32,6 +33,7 @@ const vectors = JSON.parse(
   grant: { keys: ExportKeys };
   sources: {
     sends: Source;
+    fees: Omit<Source, "lines"> & { fees: Record<string, string> };
     history: Source & { later: Record<"pending" | "newer", NostrEvent> };
     till: Source & {
       chain: {
@@ -85,7 +87,11 @@ afterEach(async () => {
 describe("the sendings", () => {
   const { sends } = vectors.sources;
   const read = (range = sends.range) =>
-    withCall(services(), (call) => readSendLines(call, RELAYS, account, keys.member.nostr, range));
+    withCall(services(), (call) => {
+      const { nostr } = keys.member;
+      const events = readWalletEvents(call, RELAYS, account.walletSends, nostr, range);
+      return readSendLines(call, RELAYS, account, nostr, range, events);
+    });
 
   it("are the lines the app's records make, each with its recorded rate", async () => {
     await relaysHolding(sends.events);
@@ -108,6 +114,23 @@ describe("the sendings", () => {
     const forged = sends.events.map((event) => ({ ...event, pubkey: "ab".repeat(32) }));
     await relaysHolding(forged);
     expect(await read()).toEqual([]);
+  });
+});
+
+describe("the sattle.me fees", () => {
+  it("are those the app's records tell, by reference, both parts added up", async () => {
+    const { range, events, fees } = vectors.sources.fees;
+    await relaysHolding(events);
+    const { walletSends } = account;
+    const read = await withCall(services(), async (call) =>
+      feesOf(
+        await readWalletEvents(call, RELAYS, walletSends, keys.member.nostr, range),
+        walletSends
+      )
+    );
+    expect(Object.fromEntries([...read].map(([key, sats]) => [key, sats.toString()]))).toEqual(
+      fees
+    );
   });
 });
 

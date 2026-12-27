@@ -8,6 +8,9 @@
 - **Payment tracking**: an invoice paid by bank card on its payment link is told « paid by card »,
   its money in the merchant's Stripe account, instead of « expired ». It has no line in the
   accounting export, which holds the payments in bitcoin.
+- **Accounting export**: the sattle.me fees of each payment received, as the app publishes them, in
+  the CSV's fee columns, and their total in the PDF report. Empty for a payment without any
+  published.
 
 ## 1.0.1 (2026-12-05)
 

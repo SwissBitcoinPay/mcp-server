@@ -948,8 +948,8 @@ wallet:
 
 - `account`: `registryReader` (the secret half of the registry's reading key: it opens the inside of
   declarations), and `{author, encryptionKey, addressKey}` of the merchant's `invoices`, the
-  `paymentRates` and `walletSends` (the app's records of its sendings), the `archive` and the
-  `legacyHistory` (the history copied from the merchant's former payment service);
+  `paymentRates` and `walletSends` (the app's records of its sendings and of sattle.me's fees), the
+  `archive` and the `legacyHistory` (the history copied from the merchant's former payment service);
 - `format`: the `language` (two letters: `de` for both German variants, which the `locale` tells),
   `locale` and `timeZone` (or `null`) of the device that allowed it;
 - `seats`: each owner's device (`owner`), employee, assistant and integration of the team, removed
@@ -983,6 +983,15 @@ each address kept.
 1. **Sendings**: the records of `walletSends` (`wallet-send`) and their rates (`payment-rate`,
    whose `hour` is pointHour of their `at`) dated within the range: a line « Envoi » each, its
    amount, fees, reference and rate as recorded. A sending made outside the app has none.
+   **The sattle.me fees** on what the wallet received, by the same author and keys (`wallet-fee`):
+   `{"version": 1, "payment", "at", "part", "feeSats", "reference"}`, `d` = hex(HMAC(the
+   `walletSends` address key, UTF-8 of `wallet-fee/<part>/<payment>`)), dated `at` (the wallet's
+   date of the payment), from 24 hours before the range to 24 hours after it. `part`: `kept` (on the
+   share kept in bitcoin) or `released` (on the share to convert, kept in bitcoin after all), at
+   most one record of each per payment; `feeSats`: sats, a decimal string; `reference`: the payment
+   hash, else the transaction id, else the wallet's id. They are no line: they go to the line whose
+   payment has that `reference`, both parts added up, and are never worked out here. One read of the
+   author, over the fees' range, gives both the sendings and the fees.
 2. **The v2 history** (`legacy-history-month`, `legacy-history-state`): the rows of each month (UTC)
    of the range copied whole (every part of one copy, the newest at its address, naming the same
    count and `set`, their rows each once and hashing to it), dated within the range. A month with
@@ -1044,7 +1053,10 @@ The lines within the range, the oldest first, written as the merchant's app writ
 PDF with the app's measures. Each line tells the price of bitcoin its value was made with: a sale's
 own (its amount typed over its sats), else the rate recorded at its payment, with its currency's
 decimals and more only when its BTC times the price would not make the value again; a value in
-another currency than the merchant's also tells the rate recorded in the merchant's. A sending that
+another currency than the merchant's also tells the rate recorded in the merchant's. The CSV's fees
+are what the wallet paid to send, or the sattle.me fees published of the payments of a line received
+(empty when none is, never « 0 »), in the currency at the price of the line's value; the report adds
+the latter up under the total received, once a line has some. A sending that
 paid a sale to Mt Pelerin is written as any other sending: only the app, which reads the sale's
 record, tells its order's amount. Vectors:
 `vectors/app/export.json`, made by the merchant's app: lines and options with the CSV and the

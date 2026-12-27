@@ -16,6 +16,7 @@ import type { Signer } from "../../protocol/keys.js";
 import { pointHour } from "../../protocol/points.js";
 import type { ReadKeys } from "../grant.js";
 import type { Line } from "../lines.js";
+import { SALE_SPAN_SECONDS } from "./till.js";
 
 /*
  * The payments the merchant's wallet sent (SPEC.md §20, Sendings), as the merchant's app publishes
@@ -26,9 +27,9 @@ import type { Line } from "../lines.js";
 
 const SEND_TYPE = "wallet-send";
 const RATE_TYPE = "payment-rate";
-const MAX_ID_LENGTH = 200;
+export const MAX_ID_LENGTH = 200;
 const MAX_TEXT_LENGTH = 1000;
-const SATS = /^(0|[1-9][0-9]{0,15})$/;
+export const SATS = /^(0|[1-9][0-9]{0,15})$/;
 const NETWORKS = ["lightning", "bitcoin", "spark", "unknown"] as const;
 type Network = (typeof NETWORKS)[number];
 
@@ -44,11 +45,11 @@ type Send = {
 
 type Rate = { payment: string; at: number; currency: string; hour: number; rate: number };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
+export const isObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
-const isText = (value: unknown, max: number): value is string =>
+export const isText = (value: unknown, max: number): value is string =>
   typeof value === "string" && value.length > 0 && value.length <= max;
-const isUnixSeconds = (value: unknown): value is number =>
+export const isUnixSeconds = (value: unknown): value is number =>
   typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 
 function address(keys: ReadKeys, subject: string): string {
@@ -110,21 +111,20 @@ function rateOf(value: unknown): Rate | null {
   };
 }
 
+/** What the relays hold of an author, by relay, unchecked (recordsOf). */
+export type RelayEvents = ReadonlyMap<string, readonly unknown[]>;
+
 /**
- * The records of `type` by `keys`' author from `start` to `end`, each opened and checked against
- * its address (`subject` of its value) and its date (its value's `at`); of two copies of one
- * payment, the one relays keep. Throws `network` without a majority's whole answer.
+ * The events of `keys`' author from `start` to `end`. Throws `network` without a majority's whole
+ * answer.
  */
-async function readRecords<T extends { payment: string; at: number }>(
+async function readEvents(
   call: Call,
   relays: readonly string[],
   keys: ReadKeys,
   auth: Signer,
-  range: { start: number; end: number },
-  type: string,
-  parse: (value: unknown) => T | null,
-  prefix: string
-): Promise<Map<string, T>> {
+  range: { start: number; end: number }
+): Promise<RelayEvents> {
   const encryptionKey = hexToBytes(keys.encryptionKey);
   const { answers, answered } = await call.pool.queryRelays(
     relays,
@@ -138,10 +138,44 @@ async function readRecords<T extends { payment: string; at: number }>(
   if (!answered) {
     throw new AssistantError("network", "Fewer than a majority of the merchant's relays answered");
   }
+  return answers;
+}
+
+/**
+ * The events of the author of the wallet's sendings, who is the sattle.me fees' too (fees.ts): read
+ * once for both, 24 hours further than `range` on both sides, as the fees need.
+ */
+export function readWalletEvents(
+  call: Call,
+  relays: readonly string[],
+  keys: ReadKeys,
+  auth: Signer,
+  range: { start: number; end: number }
+): Promise<RelayEvents> {
+  return readEvents(call, relays, keys, auth, {
+    start: Math.max(0, range.start - SALE_SPAN_SECONDS),
+    end: Math.min(range.end + SALE_SPAN_SECONDS, call.now())
+  });
+}
+
+/**
+ * The records of `type` among `events` of `keys`' author, each opened and checked against its
+ * address (`subject` of its value) and its date (its value's `at`), by subject; of two copies of
+ * one subject, the one relays keep. `newer`: some are of a newer format, told by no value.
+ */
+export function recordsOf<T extends { at: number }>(
+  events: RelayEvents,
+  keys: ReadKeys,
+  type: string,
+  parse: (value: unknown) => T | null,
+  subject: (value: T) => string
+): { records: Map<string, T>; newer: boolean } {
+  const encryptionKey = hexToBytes(keys.encryptionKey);
   const found = new Map<string, { value: T; id: string; createdAt: number }>();
   const seen = new Set<string>();
-  for (const events of answers.values()) {
-    for (const event of events) {
+  let newer = false;
+  for (const answer of events.values()) {
+    for (const event of answer) {
       const id = isObject(event) && typeof event.id === "string" ? event.id : null;
       if (id !== null && seen.has(id)) continue;
       if (id !== null) seen.add(id);
@@ -157,17 +191,20 @@ async function readRecords<T extends { payment: string; at: number }>(
         author: keys.author,
         parse: (value, ev) => {
           const parsed = parse(value);
-          return parsed &&
-            ev.created_at === parsed.at &&
-            tag[1] === address(keys, `${prefix}/${parsed.payment}`)
+          return parsed && ev.created_at === parsed.at && tag[1] === address(keys, subject(parsed))
             ? parsed
             : null;
         }
       });
-      if (!opened || opened.status !== "ok") continue;
-      const known = found.get(opened.value.payment);
+      if (!opened) continue;
+      if (opened.status === "newer") {
+        newer = true;
+        continue;
+      }
+      const key = subject(opened.value);
+      const known = found.get(key);
       if (!known || replaces(opened.event, { created_at: known.createdAt, id: known.id })) {
-        found.set(opened.value.payment, {
+        found.set(key, {
           value: opened.value,
           id: opened.event.id,
           createdAt: opened.event.created_at
@@ -175,26 +212,38 @@ async function readRecords<T extends { payment: string; at: number }>(
       }
     }
   }
-  return new Map([...found].map(([payment, { value }]) => [payment, value]));
+  return { records: new Map([...found].map(([key, { value }]) => [key, value])), newer };
 }
 
 /**
- * The lines « Envoi » of the payments the wallet sent from `start` to `end`, each with the rate
- * recorded at its payment (none when none was recorded).
+ * The lines « Envoi » of the payments the wallet sent from `start` to `end`, among `walletEvents`
+ * (readWalletEvents), each with the rate recorded at its payment (none when none was recorded).
  */
 export async function readSendLines(
   call: Call,
   relays: readonly string[],
   keys: { walletSends: ReadKeys; paymentRates: ReadKeys },
   auth: Signer,
-  range: { start: number; end: number }
+  range: { start: number; end: number },
+  walletEvents: Promise<RelayEvents>
 ): Promise<Line[]> {
-  const [sends, rates] = await Promise.all([
-    readRecords(call, relays, keys.walletSends, auth, range, SEND_TYPE, sendOf, "wallet-send"),
-    readRecords(call, relays, keys.paymentRates, auth, range, RATE_TYPE, rateOf, "payment-rate")
+  const sendSubject = ({ payment }: { payment: string }) => `${SEND_TYPE}/${payment}`;
+  const rateSubject = ({ payment }: { payment: string }) => `${RATE_TYPE}/${payment}`;
+  const [sendEvents, rateEvents] = await Promise.all([
+    walletEvents,
+    readEvents(call, relays, keys.paymentRates, auth, range)
   ]);
-  return [...sends.values()].map((send): Line => {
-    const rate = rates.get(send.payment);
+  const { records } = recordsOf(sendEvents, keys.walletSends, SEND_TYPE, sendOf, sendSubject);
+  const { records: rates } = recordsOf(
+    rateEvents,
+    keys.paymentRates,
+    RATE_TYPE,
+    rateOf,
+    rateSubject
+  );
+  const sends = [...records.values()].filter(({ at }) => at >= range.start && at <= range.end);
+  return sends.map((send): Line => {
+    const rate = rates.get(rateSubject(send));
     const lightning = send.network === "lightning" || send.network === "spark";
     return {
       id: send.payment,
