@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 1.1.0 (2026-12-29)
+
 - **Accounting export**: reads the invoices the sattle.me app sends to a client without a full
   address (their format of version 2), instead of failing with « newer format ». A self-hosted
   server is updated before the merchant's app sends such an invoice.
