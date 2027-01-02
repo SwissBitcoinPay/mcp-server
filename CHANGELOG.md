@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 1.1.2 (2027-01-02)
+
+- **Security**: `hono` 4.13.26 in the lockfile, a dependency of the MCP SDK. Its AWS Lambda
+  adapters, which this server does not use, put the `Host` header into the request's URL unchecked
+  ([GHSA-fchq-xxfc-3c5m](https://github.com/advisories/GHSA-fchq-xxfc-3c5m)).
+
 ## 1.1.1 (2026-12-31)
 
 - **Security**: `ws` 8.23.4, the WebSocket library of the connections to relays. It fixes four
